@@ -96,6 +96,8 @@ tracker needs two calls to satisfy it, the adapter makes both and the caller nev
 out. Same faking-it rule as everything else here. This never surfaced on local markdown,
 where the question and the comments live in one file and the defect is invisible.
 
+`read` also returns the ticket's labels and its parent, where it has them.
+
 ### Three rules the vocabulary depends on
 
 **Blocking is a question, not an edge.** The verb is *"can I start this right now?"*, and
@@ -130,6 +132,10 @@ could not tell apart:
 
 That third row is the one neither *"it's Jira"* nor *"it's GitHub"* could answer. It is
 the common case for a solo builder working in the open.
+
+Each adapter must also carry a `**Ticket reference form:**` line, saying how a ticket id is
+written in text. On an adapter without it, `@poster` blocks every batch that holds an id
+placeholder.
 
 ## Installing one
 

@@ -11,7 +11,7 @@ yes.
 ## Step 0 — orchestrator mode
 Load the `orchestrator-mode` skill before anything else. It holds for this whole run.
 Inline in this flow: the earlier-run check on `fixer-planner.md`, the feature-memory read, the ticket and QA-comment fetch, the `test-report.md` findings read, read-only `git branch`, `git log` and `git status` reads, the fix-plan gate, the `approved` and `fix round:` lines in `fixer-planner.md`, the skip-path `repo-reviewer.md`, the memory-batch gate, the poster-batch gate, the checkpoint lines.
-Dispatched in this flow: code questions → @serena-lookup, the Land memory draft → general-purpose (read-only), git changes → @git-operator, memory writes → @memory-writer, the closing comment → @poster. Anything not listed inline is a dispatch.
+Dispatched in this flow: code questions → @serena-lookup, the Land memory draft → general-purpose (read-only), the session's own git changes → @git-operator (pipeline agents keep the git their charters give them), memory writes → @memory-writer, the closing comment → @poster. Anything not listed inline is a dispatch.
 
 ## Every dispatch
 Set model and effort from its tier's one ladder row, and put the `Dispatched:` line, as the
@@ -149,8 +149,8 @@ The `pass:` values of this flow:
      repo. On a local-markdown tracker the item names the ticket's file path. Show the exact
      text; on yes, add the line `approved: yes — <who/when>` to the file. `@poster` posts it
      from that file, with `handoffs/$ARGUMENTS/` as its handoff folder. No yes → nothing
-     posted. The batch carries no `close` item: the ticket closes through the MR/PR, never
-     here.
+     posted. The batch carries no `close` item: the ticket closes through the MR/PR's closing
+     line, or by hand where there is none, never here.
 
    Then add the line `fix round: done — <date>` to `fixer-planner.md`.
 7. **Say what they do now** — end with the `next-steps` block: each branch and its **new** head

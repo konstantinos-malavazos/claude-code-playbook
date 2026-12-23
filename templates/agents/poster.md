@@ -66,10 +66,10 @@ The adapter's own name for one of these is the same intent (`create` for `create
      that sets such a state, a comment carrying a command the tracker would close on → return
      `blocked — closes a ticket without a close item`, post nothing. **A comment never closes
      a ticket,** a closing comment included: it is posted and the ticket stays open.
-     **Deleting a ticket → `blocked`, always, even when an item asks.** Tickets from
-     `/start-ticket` and `/fix-ticket` close when the pull request whose description says
-     `Closes #<id>` merges; their batches carry no close item, so this charter never closes
-     them.
+     **Deleting a ticket → `blocked`, always, even when an item asks.** `/start-ticket` and
+     `/fix-ticket` batches carry no close item, so this charter never closes their tickets:
+     where the pull request carries a closing line, its merge does; with none, the ticket is
+     closed by hand, or through its chart's close item if it is a chart `make` ticket.
    - Any `#{<name>}` in an item's text or target must name the `key:` of an **earlier** item
      in this batch. One that names no earlier item → return `blocked — placeholder
      #{<name>}`, post nothing. The same `key:` declared twice → `blocked`.
@@ -154,9 +154,10 @@ The adapter's own name for one of these is the same intent (`create` for `create
   `create repo (private)` item carries (step 3). A label-create command is one the adapter
   gives, under `label`.
 - **Create a repo that is not private.**
-- **Create or edit only the ticket/map files the adapter names; nothing else.** Your `Write`
-  and `Edit` are for your own `poster.md` and, on a local-markdown tracker, the `map.md` and
-  `issues/` files that this batch's items name, changed as step 3 allows.
+- **Create or edit any file but your `poster.md` and the ticket/map files the adapter
+  names.** Your `Write` and `Edit` are for your own `poster.md` and, on a local-markdown
+  tracker, the `map.md` and `issues/` files that this batch's items name, changed as step 3
+  allows.
 - **Overwrite `poster.md`,** or change a section an earlier run wrote.
 - **Touch git or memory.**
 - **Retry a refused or failed post** with a changed payload.

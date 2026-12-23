@@ -9,7 +9,7 @@ them; handoffs are never a durable store. Rehydrate from what is left. Don't red
 ## Step 0 — orchestrator mode
 Load the `orchestrator-mode` skill before anything else. It holds for this whole run.
 Inline in this flow: the `open-questions.md` read, the ticket re-fetch, the answer interview and gates, the poster-batch gate, the answers and `approved tier:` lines, the route C server start, the metrics ledger row, the checkpoint lines.
-Dispatched in this flow: the status digest → general-purpose (read-only), code questions → @serena-lookup, git changes → @git-operator, memory writes → @memory-writer, tracker writes → @poster. Anything not listed inline is a dispatch.
+Dispatched in this flow: the status digest → general-purpose (read-only), code questions → @serena-lookup, the session's own git changes → @git-operator (pipeline agents keep the git their charters give them), memory writes → @memory-writer, tracker writes → @poster. Anything not listed inline is a dispatch.
 
 ## Sequence
 1. **Rehydrate** — two moves, and the session reads nothing else in the folder.

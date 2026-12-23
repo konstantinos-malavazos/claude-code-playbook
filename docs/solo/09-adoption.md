@@ -182,7 +182,8 @@ the map **by its label**, never by number, which is what lets this work at all.
 **The session posts none of it.** It drafts the whole map as one batch and shows you every item
 exactly as it will post. After your yes, one `@poster` run posts it in order: any missing
 labels, the map, then each child naming the map as its parent through a `#{key}` placeholder
-that `@poster` fills with the id it just created. A decision the code already settled is a
+that `@poster` fills with the id it just created. Where both tail tickets stay open, it also
+marks the second blocked by the first. A decision the code already settled is a
 ticket created and then closed, and each close is its own explicit item in the batch you
 approved, because no pull request will close it. On the cutting route the last item closes the
 map (on a local-markdown tracker the session writes the map's `State: closed` line instead).
@@ -224,9 +225,9 @@ tells — map open or closed, a setup commit, the *Run /cut-backlog (fresh sessi
 The marker matters at one moment. **When charting closes a map, it reads the Notes.** A
 pitch-born map hands over to the bootstrap with the task *Run /bootstrap (fresh session)*.
 An adopted map must not, because the bootstrap scaffolds. So charting opens **Run /adopt
-(fresh session)** instead. Running `/adopt` again, it finds the map closed, the `Adopted:`
+(fresh session)** instead. Running `/adopt` again, it finds the map closed as done, the `Adopted:`
 line, no setup commit and no cutting task — and does only the setup, however far an earlier
-attempt got. On green it closes that task
+attempt got. An abandoned map gets no setup: `/adopt` says so and stops. On green it closes that task
 and proposes **Run /cut-backlog (fresh session)**, exactly as the bootstrap does: one batch you
 approve, posted by `@poster`, with the close as an explicit item.
 

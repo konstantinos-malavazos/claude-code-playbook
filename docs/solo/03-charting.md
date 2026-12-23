@@ -333,8 +333,8 @@ Two tells say the answer is yes. Both show up as map behaviour rather than as a 
 | **The map will not stop growing.** Every resolution graduates more fog than it clears, session after session. | The thing is not the size the gate judged. |
 | **You keep spending the backwards step.** Decisions do not stay decided. | The premise underneath them is the thing that is actually wrong. |
 
-Abandon by closing the map with a resolution that says what you learned, in a batch you
-approve. The repo is
+Abandon by closing the map with a resolution that says it was abandoned and what you learned,
+in a batch you approve. The repo is
 private and stays where it is. A costly thing to have discovered in three sessions of
 conversation is still the cheapest way to have discovered it.
 

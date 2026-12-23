@@ -234,8 +234,8 @@ dispatch falls back, as the
 
 When a change touches **two or more** layers, add a cheap consistency check before
 review: do the layers agree on the shared names/types/contract? (The field the schema
-added ↔ the property the service maps ↔ the member the consumer reads.) This is the
-`@aligner` role generalized. For a single-layer change, skip it.
+added ↔ the property the service maps ↔ the member the consumer reads.) `@aligner` does
+this in chain mode. For a single-layer change, skip it.
 
 ---
 

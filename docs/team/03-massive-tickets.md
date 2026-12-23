@@ -110,7 +110,8 @@ tiers. Each agent posts nothing: it writes its findings to the chart's `research
 the session records each report in a batch you approve, with the gist comment, the `close`
 item and the rebuilt *Decisions so far*. Where a findings file is there and its ticket is
 still open, `/resume-massive` records it from that file. A run that stopped before the map
-posted can simply be run again.
+posted can simply be run again, and one that stopped part-way through posting offers, on that
+next run, to post the rest.
 
 **One ticket per session** is not tidiness. A ticket is *sized* to a fresh context; two in one
 session means the second runs on the remains of the first. `research` is the only exception,
@@ -198,7 +199,7 @@ in rounds, one per session, and the map's Notes record which round it is in:
 |---|---|
 | 1 | **round 1:** one `@release-reviewer` per repo, **release mode**, in parallel — over `origin/<main>..<branch>`, a branch range and not a tag range |
 | 2 | [`@map-reviewer`](../../templates/agents/map-reviewer.md), once, after all of them |
-| 3 | every finding becomes a new ticket, created by `@poster`, and the session ends — **the map does not close this round**. A clean round 1 goes straight to step 5 |
+| 3 | every finding becomes a new ticket, created by `@poster`, and the session ends — **the map does not close this round**. Say no to that batch and you are asked whether to close the map anyway or abandon it. A clean round is noted in the map's Notes and goes straight to step 5 |
 | 4 | **round 2,** when those tickets are closed: one re-sweep of `@map-reviewer`, and only one. If it still finds something, you decide: close the map with the findings open, abandon it, or ticket them with no further review. A third round means the map is wrong, not the code |
 | 5 | bank the memories through `@memory-writer`, after you approve the text: one, or a hub plus one per repo. Never one per ticket |
 | 6 | hand the unproven, artifact-shaped criteria to [`/test-ticket`](../shared/07-the-flows.md) |

@@ -25,7 +25,7 @@ and it is the human's to take.
 ## Step 0 — orchestrator mode
 Load the `orchestrator-mode` skill before anything else. It holds for this whole run.
 Inline in this flow: the five-precondition check with the map and tail-ticket reads, the allowlist questions, registering, starting and indexing the Serena server, the adapter check, the memory and handover asks, the poster-batch, memory-entry and commit-message drafts, the report print from `seam-report.md`, the checkpoint line.
-Dispatched in this flow: scaffold and `CLAUDE.md` → general-purpose (the no-specialist fallback in `dispatch-weight`), the allowlist line → general-purpose (a light writer), the symbol check → @serena-lookup, specialists → general-purpose running the `adapt-to-stack` skill, seam checks → the seam checker (general-purpose, defined in step 8 below), memory writes → @memory-writer, git changes → @git-operator, tracker writes → @poster. Anything not listed inline is a dispatch.
+Dispatched in this flow: scaffold and `CLAUDE.md` → general-purpose (the no-specialist fallback in `dispatch-weight`), the allowlist line → general-purpose (a light writer), the symbol check → @serena-lookup, specialists → general-purpose running the `adapt-to-stack` skill, seam checks → the seam checker (general-purpose, defined in step 8 below), memory writes → @memory-writer, the session's own git changes → @git-operator (pipeline agents keep the git their charters give them), tracker writes → @poster. Anything not listed inline is a dispatch.
 
 ## Before the first step
 
@@ -40,7 +40,7 @@ Five things must already exist. Check all five before touching anything.
 
 | | Where it comes from | If it is missing |
 |---|---|---|
-| The repo, holding no code but this stage's own stub | the kill gate created it | **You scaffold; you never create.** Stop. |
+| The repo, holding no code but this stage's own stub | the kill gate created it | **You scaffold; you never create.** Stop. A local-markdown project's folder with no git repo yet is not missing: step 2 runs `git init` there. |
 | The stack, named | charting's tail, ticket 1 | Stop. Charting is not finished. |
 | The layer chain, named | charting's tail, ticket 1 | Stop. Same reason. |
 | The Serena verdict | charting's tail, ticket 1 | Stop. Do not assume *yes*. |

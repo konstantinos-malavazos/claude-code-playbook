@@ -90,7 +90,7 @@ after step 4. Steps 5–8 are additive.
 ## Step 1 — Install Claude Code and confirm it runs
 
 Install the CLI (or desktop/IDE), authenticate, and run it once in a scratch folder to
-confirm it starts. Pick your model and effort level in `~/.claude/settings.json` (see
+confirm it starts. Pick your effort level in `~/.claude/settings.json` (see
 [`../../templates/mcp/settings.json.snippet`](../../templates/mcp/settings.json.snippet)).
 That is the session's own setting; the flows' dispatches set their own model and effort.
 

@@ -274,8 +274,9 @@ analyzer acts on. It earns its place by making a copied constraint **falsifiable
 it, *"Storage: SQLite"* is either a decision or a typo and nothing on the page says which.
 
 **One line, `From map #N`, and no parent link** — `N` is the map issue's number, found by
-its `:map` label; in this fresh repo it is `#1`. The history stays recoverable; the map's
-tooling still does not see them.
+its `:map` label; in this fresh repo it is `#1`. A local-markdown map has no number: the line
+reads `From map <effort-slug>`, the name of the folder holding `map.md`. The history stays
+recoverable; the map's tooling still does not see them.
 
 A single work ticket can also come from [the feature gate](../add-feature/SKILL.md) rather
 than a map. It has the same five parts, and its trace line reads `From feature #N — <name>`.

@@ -30,8 +30,8 @@ Three hard rules, nothing overrides them:
 
 ## Step 0 — orchestrator mode
 Load the `orchestrator-mode` skill before anything else. It holds for this whole run.
-Inline in this flow: the chart listing, the `map.md` read, the frontier and whole-graph fetches, the claim and blocker reads, the read-back of a hand-posted batch, a findings file already in `research/`, the ticket's sections in the chart's `reviews/`, the closing verdicts in `reviews/`, the read-only git reads (branch, sha, `log`, `diff --stat`, `config user.name`), the grilling interview, the closing-tier ask, the round-2 choice, the resolution comment, poster-batch and memory-batch drafts and gates, the settled-names gate, the `State:` stamp, the picture file, the paste-in text, the checkpoint line.
-Dispatched in this flow: make tickets → `/build-chart-ticket`, research → the research agents the `research` skill describes, a `prototype` ticket's build → general-purpose, closing reviews → @release-reviewer and @map-reviewer, tracker writes → @poster, memory writes → @memory-writer, git changes → @git-operator, the settled names' copy → general-purpose (a light writer). Anything not listed inline is a dispatch.
+Inline in this flow: the chart listing, the `map.md` read, the frontier and whole-graph fetches, the claim and blocker reads, the label check, a ticket's comments before a draft, the memory query before the closing drafts, the read-back of a hand-posted batch, a findings file already in `research/`, the ticket's sections in the chart's `reviews/`, the closing verdicts in `reviews/`, the read-only git reads (branch, sha, `log`, `diff --stat`, `config user.name`), the grilling interview, the closing-tier ask, the round-2 choice and the one after a refused findings batch, the resolution comment, poster-batch and memory-batch drafts and gates, the settled-names gate, the `State:` stamp, the picture file, the paste-in text, the checkpoint line.
+Dispatched in this flow: make tickets → `/build-chart-ticket`, research → the research agents the `research` skill describes, a `prototype` ticket's build → general-purpose, closing reviews → @release-reviewer and @map-reviewer, tracker writes → @poster, memory writes → @memory-writer, the session's own git changes → @git-operator (pipeline agents keep the git their charters give them), the settled names' copy → general-purpose (a light writer), the review of that copy → general-purpose (read-only). Anything not listed inline is a dispatch.
 
 ## Every dispatch
 Set model and effort from its tier's one ladder row, and put the `Dispatched:` line, as the
@@ -234,6 +234,7 @@ sequence — there is nothing to review.
 It runs in **rounds**, one round per session, and the map's Notes keep the count in one
 `Closing round:` line. Read it first:
 
+- **It ends in `clean`, whatever the number → no further review:** go to 8.5.
 - **No such line → round 1:** start at 8.1. Do not skip step 2 because step 1 came back
   clean.
 - **`Closing round: 1` → round 2:** start at 8.4.
@@ -266,8 +267,9 @@ above that, and any `deep` or `critical` tier, is called out in the same ask.
    unfinished: say what stopped it, write no round line, and end the session. The next run
    sends it again (`pass: resume N`; ask first).
 
-3. **Clean** — `map-review.md` proposes no ticket and no release review says NO-GO → go on to
-   8.5 in this session.
+3. **Clean** — `map-review.md` proposes no ticket and no release review says NO-GO → first
+   record `Closing round: <n> — <date>, clean` in Notes (a map rewrite item,
+   `poster-batch-8.md`), then go on to 8.5 in this session.
 
    **Findings → every finding becomes a new ticket.** You draft them as one poster batch
    (`poster-batch-8.md`): a `create ticket` item each, with the type `@map-reviewer` proposed
@@ -278,11 +280,15 @@ above that, and any `deep` or `critical` tier, is called out in the same ask.
    session; when nothing is takeable and nothing is open again, this sequence starts at
    round 2.
 
+   **On a no to that batch**, nothing posts and no round line is written. Ask whether to close
+   the map with the findings open (→ 8.5, and the hand-back lists them), abandon it (→ step 7),
+   or neither, which ends the session, and the next run does round 1 again.
+
 4. **Round 2: one re-sweep of `@map-reviewer`, and only one**, at `heavy` or the tier the user
    names. It is a repeat: ask first (`dispatch-weight`, invariant 2), `pass: re-sweep 1`. Its
    prompt carries what 8.2 gives, and says the release reviews are from round 1 and the tickets
    built since are reviewed in `reviews/<repo>.md`.
-   - Clean → go on to 8.5.
+   - Clean → record it as 8.3 does, then go on to 8.5.
    - It still finds something → first change the Notes line to
      `Closing round: 2 — <date>, still open` (a map rewrite item, `poster-batch-8.md`), then
      **stop and escalate to the human.** A third round means the map is wrong, not the code.
@@ -293,8 +299,9 @@ above that, and any `deep` or `critical` tier, is called out in the same ask.
        them, with no further closing review. This choice is put again when nothing is
        takeable and nothing is open.
 
-5. **Bank the memories.** **With no memory server installed, draft nothing and say so.** Aim
-   for one. When one cannot hold the effort, write a **hub** plus **one per repo**, and
+5. **Bank the memories.** **With no memory server installed, draft nothing and say so.**
+   **Query memory for `<KEY>` first:** what this map already banked is not drafted again, and
+   its id goes in the stamp. Aim for one. When one cannot hold the effort, write a **hub** plus **one per repo**, and
    cross-link them. Never one per ticket. Tag by functionality and lifecycle. **The ticket id
    goes in the title, the content or the keywords, never in a tag.** You draft;
    `@memory-writer` writes. Draft each entry into
@@ -318,8 +325,9 @@ above that, and any `deep` or `critical` tier, is called out in the same ask.
    Notes — drop the ones that died, invent none — into the `CLAUDE.md` of the repo each is
    about. They never go to memory. Show the lines; on a yes, dispatch general-purpose at
    `light`, with `tdd: not applicable — docs`: it writes only that `CLAUDE.md`, adds the lines
-   it does not already hold, keeps every other line and runs no git. A repo with no
-   `CLAUDE.md` gets none: say so. No settled name → nothing to copy.
+   it does not already hold, keeps every other line and runs no git. Then a second
+   general-purpose at `light`, read-only, checks that the diff adds only the shown lines. A
+   repo with no `CLAUDE.md` gets none: say so. No settled name → nothing to copy.
 
    Then write `State: closed` as the first line of `map.md`, with the date and the ending:
 
@@ -403,6 +411,11 @@ Every tracker write in this file is one item in a batch, one batch per step.
   #<new>` — gives the creator a `key: <name>` and writes `#{<name>}` where the id goes, in the
   later item's text or target. The creator comes first in the file. The poster fills every
   placeholder in the one run, in the tracker's reference form.
+- **A batch that creates a map or ticket starts with `label` items**, one creating each label it
+  applies that the tracker does not have yet (check once; GitHub refuses a label that does not
+  exist). Each targets the repo, and its text is the adapter's label-create command, written out
+  (GitHub: `gh label create "<name>" --repo <owner>/<repo>`). Where the adapter's `label` verb
+  has no create step (Jira, GitLab, local files), the batch carries no such item.
 - **Close only by an explicit item.** A close is its own item, `close #<id>`, naming the ticket
   by its literal id, and it sits in the batch you show and the user approves. No resolution
   comment, state edit or body rewrite closes a ticket, and the poster refuses one that tries.
@@ -416,7 +429,9 @@ Every tracker write in this file is one item in a batch, one batch per step.
   file order. A `#{<name>}` still there takes the id `poster.md` lists for it, or that of the
   ticket they have just made for it, and they give you the new ids. **Once they say they pasted
   it, read the tracker back yourself** — a gate read, inline — for each item's text or state.
-  All there → go on as after `done`. Otherwise say what is missing and stop.
+  All there → go on as after `done`. Otherwise say what is missing and stop. **Before drafting
+  a comment for a ticket, read its comments** and leave out what is already there: an earlier
+  hand-post can stop half-way.
 - **If a batch fails part-way**, read `poster.md` in the batch's folder. Re-draft only the
   items under its last `## Unposted`, with the real ids in place of any placeholder whose
   creator posted. That is a new payload, shown again and asked again where the first rule asks.
@@ -426,8 +441,8 @@ Every tracker write in this file is one item in a batch, one batch per step.
 
 ## Git, whenever you touch it
 
-- Every git change goes to `@git-operator` with an exact command list: the repo path, the
-  expected starting branch, the ordered commands, the commit message file's path when the
+- Every git change you make goes to `@git-operator` with an exact command list: the repo path,
+  the expected starting branch, the ordered commands, the commit message file's path when the
   list commits, and the handoff folder for `git-operator.md`.
 - Push only where the allowlist permits; never merge; never push the trunk; never stage
   AI-infra files.

@@ -30,8 +30,8 @@ What it is for, and where it sits on the path, is
 
 ## Step 0 — orchestrator mode
 Load the `orchestrator-mode` skill before anything else. It holds for this whole run.
-Inline in this flow: the tells and their gate reads, the ideas-file read, registering and starting the Serena server, reading the survey brief and the search reports, the gate questions, the case for killing and your verdict, the park-trigger ask and test, the case file, the repo owner and name ask, the allowlist questions, the first-commit gate reads and path list, the closed-map read, the memory and handover asks, the poster-batch, memory-entry, ideas-file-entry and commit-message drafts, the batch gates, the read-back of a hand-posted batch, the `State:` line on a local `map.md`, the report print, the handoff folder, the checkpoint line.
-Dispatched in this flow: the survey → @project-surveyor, searches → the research agents the `research` skill describes, the verdict → @pitch-judge, code questions → @serena-lookup, the ideas-file entry and the built line → general-purpose (a light writer), their review → general-purpose (read-only), the allowlist line → general-purpose (a light writer), `CLAUDE.md` → general-purpose (the no-specialist fallback in `dispatch-weight`), specialists → general-purpose running the `adapt-to-stack` skill, seam checks → the seam checker (general-purpose, defined in step 8 of the `bootstrap` skill), tracker writes → @poster, memory writes → @memory-writer, git changes → @git-operator. Anything not listed inline is a dispatch.
+Inline in this flow: the tells and their gate reads, the ideas-file read, registering and starting the Serena server, reading the survey brief and the search reports, the gate questions, the case for killing and your verdict, the park-trigger ask and test, the case file, the repo owner and name ask, the allowlist questions, the first-commit gate reads and path list, the closed-map read, the memory and handover asks, the poster-batch, memory-entry, ideas-file-entry and commit-message drafts, the batch gates, the read-back of a hand-posted batch, a ticket's comments before a draft, the `State:` line on a local `map.md`, the report print, the handoff folder, the checkpoint line.
+Dispatched in this flow: the survey → @project-surveyor, searches → the research agents the `research` skill describes, the verdict → @pitch-judge, code questions → @serena-lookup, the ideas-file entry and the built line → general-purpose (a light writer), their review → general-purpose (read-only), the allowlist line → general-purpose (a light writer), `CLAUDE.md` → general-purpose (the no-specialist fallback in `dispatch-weight`), specialists → general-purpose running the `adapt-to-stack` skill, seam checks → the seam checker (general-purpose, defined in step 8 of the `bootstrap` skill), tracker writes → @poster, memory writes → @memory-writer, the session's own git changes → @git-operator (pipeline agents keep the git their charters give them). Anything not listed inline is a dispatch.
 
 ## Which run is this?
 
@@ -43,7 +43,8 @@ batch, draft and report goes in it.
 |---|---|---|
 | No map carrying an `Adopted:` line for this folder | **the first run** | everything below, from *Before the first question* |
 | A map labelled `<LABEL-PREFIX>:map`, **open**, its Notes carrying `Adopted:` | charting is not finished, or the map batch stopped part-way | where `poster.md` in this run's handoff folder still lists items under its last `## Unposted`, check the tracker for each, post the missing ones ([every tracker write is a batch](#every-tracker-write-is-a-batch)) and read the tells again. Otherwise point at `/charting` with that map's id, and stop |
-| That map **closed**, `Adopted:` in its Notes, **no setup commit**, and no *Run /cut-backlog (fresh session)* task, open or closed — whatever `CLAUDE.md` holds | **the setup run** | only [Setup](#setup--no-scaffolding), then the handover |
+| That map **closed as abandoned**, `Adopted:` in its Notes | the project was dropped | nothing. Say the map was abandoned, so there is no setup, and stop |
+| That map **closed as done**, `Adopted:` in its Notes, **no setup commit**, and no *Run /cut-backlog (fresh session)* task, open or closed — whatever `CLAUDE.md` holds | **the setup run** | only [Setup](#setup--no-scaffolding), then the handover |
 | That map closed, `Adopted:`, a setup commit, and no *Run /cut-backlog (fresh session)* task, open or closed | the handover never posted | only the handover, at the end of [Setup](#setup--no-scaffolding) |
 | That map closed, `Adopted:`, and an **open** *Run /cut-backlog (fresh session)* task | adoption is finished | nothing. Point at `/cut-backlog`, and stop |
 | That map closed, `Adopted:`, and that task **closed** | adoption is finished and the backlog is cut | nothing. Point at `/start-ticket` for a work unit or `/add-feature` for a new feature, and stop |
@@ -51,7 +52,9 @@ batch, draft and report goes in it.
 **A setup commit** is one whose subject starts `chore(adopt): set up`
 (`git log --oneline --grep='^chore(adopt): set up'`). Look the task up by its exact title, open
 and closed, through the tracker adapter. On a local-markdown tracker the map is
-`tickets/<effort-slug>/map.md`, closed when its line 1 reads `State: closed`.
+`tickets/<effort-slug>/map.md`, closed as done when its line 1 reads
+`State: closed — done, <date>` and as abandoned when it reads `— abandoned`. On a hosted one the
+closing comment says which. After the abandoned row, *closed* in the table means closed as done.
 
 The `Adopted:` line is a fact about **origin**, not a stored stage.
 
@@ -298,7 +301,8 @@ path and its folder. On `done`, go on.
   new repo's url. **Once they say they pasted it, read the tracker back yourself** — a gate
   read, inline — for each item's text or state. All there → go on as after `done`. Otherwise
   say what is missing, make no further tracker write, and end with the `next-steps` block
-  naming it.
+  naming it. **Before drafting a comment for a ticket, read its comments** and leave out what is
+  already there: an earlier hand-post can stop half-way.
 - **If a batch fails part-way**, read `poster.md` in the batch's folder. Re-draft only the
   items under its last `## Unposted`, with the real ids in place of any placeholder whose
   creator posted. That is a new payload, shown again and asked again. Never send the same
@@ -428,7 +432,8 @@ poster may not be running inside the clone. The order:
 2. `create map`, label `<LABEL-PREFIX>:map`, `key: map`;
 3. `create ticket` for each child — decision ticket, brought issue, research ticket — parent
    `#{map}`, its type label, its own `key:`. The poster links it to the map, so there is no
-   separate link item;
+   separate link item. Where both tail tickets stay open, then one `mark blocked` item: Write
+   the bootstrap checks blocked by Name the stack, both named by their `#{<key>}`;
 4. for each decision ticket the code settled: a comment carrying the resolution, citing the
    survey, then its own `close` item naming it as `#{<key>}`;
 5. `edit body #{map}` — the whole body with `Decisions so far` filled, **after** the closes. Its

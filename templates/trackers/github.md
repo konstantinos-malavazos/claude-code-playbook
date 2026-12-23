@@ -21,7 +21,7 @@ by instruction alone.
 | Verb | Command |
 |---|---|
 | create | `gh issue create --title "..." --body "..."` (heredoc for multi-line) |
-| read | **two calls, one verb** — `gh api repos/<owner>/<repo>/issues/<n> --jq '.title, .body'` **and** `gh api repos/<owner>/<repo>/issues/<n>/comments --paginate --jq '.[].body'`. The body alone is the question with the answer missing; see [`README.md`](README.md). **Not `gh issue view`**, see traps |
+| read | **two calls, one verb** — `gh api repos/<owner>/<repo>/issues/<n> --jq '.title, .body, [.labels[].name], .parent_issue_url'` **and** `gh api repos/<owner>/<repo>/issues/<n>/comments --paginate --jq '.[].body'`. The first also returns the labels and the parent issue's URL, where there is one. The body alone is the question with the answer missing; see [`README.md`](README.md). **Not `gh issue view`**, see traps |
 | list | `gh issue list --state open --limit 200 --json number,title,labels` |
 | comment | `gh issue comment <n> --body "..."` |
 | close | `gh issue close <n>` |

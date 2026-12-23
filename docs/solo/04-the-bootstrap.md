@@ -29,7 +29,7 @@ are in this order*. The template owns *how to run them*.
 
 | | Where it came from |
 |---|---|
-| **A private repo, empty** | The gate created it. Stage 3 **scaffolds and never creates**. See the spine's *repo is the gate's output* rule. |
+| **A private repo, empty** | The gate created it. Stage 3 **scaffolds and never creates**. See the spine's *repo is the gate's output* rule. On a local-markdown tracker it may be a folder with no git repo yet, and stage 3 runs `git init` there. |
 | **A cleared map** | Every decision closed, each one recoverable from its own ticket. |
 | **The stack, and the layer chain** | Named **together**, by the tail's first ticket in [charting](03-charting.md#the-tail). The method is in [06-choosing-the-stack.md](06-choosing-the-stack.md). |
 | **The Serena verdict** | Decided with the stack, on the test *will you ever need to ask who calls this?* |

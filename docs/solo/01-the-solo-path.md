@@ -78,10 +78,10 @@ leaves a tell in the repo or the tracker. Read these top to bottom and stop at t
 |---|---|
 | **Not started, or still in the gate** | No repo. |
 | **Stage 2 — charting** | The repo exists, and **the map issue is open**. |
-| **Adopted, setup not done** | The map issue is **closed**, its Notes carry an **`Adopted:`** line, there is **no setup commit** and **no *Run /cut-backlog (fresh session)* task**, open or closed — whatever `CLAUDE.md` holds. Run [`/adopt`](09-adoption.md) — it does only the setup half — not `/bootstrap`. |
+| **Adopted, setup not done** | The map issue is **closed** as done, not abandoned, its Notes carry an **`Adopted:`** line, there is **no setup commit** and **no *Run /cut-backlog (fresh session)* task**, open or closed — whatever `CLAUDE.md` holds. Run [`/adopt`](09-adoption.md) — it does only the setup half — not `/bootstrap`. |
 | **Stage 3 — the bootstrap** | The map issue is **closed**, and the repo has **no `CLAUDE.md`**. |
 | **Stage 4 — cutting** | `CLAUDE.md` and the layer specialists are on disk, and there are **no work tickets**. |
-| **Past the seam** | Work tickets exist, each carrying **`From map #N`**. |
+| **Past the seam** | Work tickets exist, each carrying **`From map #N`** (`From map <effort-slug>` on a local-markdown tracker). |
 
 **The map issue** is the one labelled `<LABEL-PREFIX>:map`. On a pitch-born repo it is #1. On
 an adopted repo it is the next free number, so you find it by its label, not its number.
@@ -121,7 +121,7 @@ ticket**, on the tracker, where the rest of charting already lives.
 
 | Rule | What it means |
 |---|---|
-| **The repo is the gate's output** | Charting's artifact is an issue on a tracker, so the repo has to exist before charting, not after. A *build* verdict is what creates it. The agent creates it **private**, after confirming the name with you. Bootstrap therefore **scaffolds and never creates**. On adoption the repo usually exists already; `/adopt` creates one, **private**, only for a bare local folder. |
+| **The repo is the gate's output** | Charting's artifact is an issue on a tracker, so the repo has to exist before charting, not after. A *build* verdict is what creates it. The agent creates it **private**, after confirming the name with you. Bootstrap therefore **scaffolds and never creates**. On a local-markdown tracker the gate leaves a folder, and the bootstrap runs `git init` there. On adoption the repo usually exists already; `/adopt` creates one, **private**, only for a bare local folder. |
 | **The tail goes last** | Choosing the stack is a decision, so it lives on the map as a ticket rather than as a stage of its own. It is two tickets: *name the stack*, then *write the bootstrap checks*. **Neither is takeable while any other ticket is open.** This is a rule, not blocker wiring. When a product decision is genuinely stuck without the stack, take the stack early **and record why in its answer**. |
 | **One backwards step** | If the bootstrap or cutting breaks a decision, you reopen the map and add a ticket. You do not push forward on something you now know is wrong. One step back, not a spiral. |
 

@@ -102,7 +102,10 @@ approved.
    specialists test only at confirmed seams — and its `## Tier request`: each track's tier
    with its criterion, the reviewer tier, and the `final review` proposal. Call out any
    `deep` or `critical` tier; it needs an explicit yes. Write the answers into `planner.md`
-   as `approved tier:` lines and one `approved final review: run | skip` line. Collect
+   as `approved tier:` lines and one `approved final review: run | skip` line. Where
+   `ticket-analyzer.md` says `chart make: yes`, add that line to `planner.md` too: its MR/PR
+   takes `Ref:`, so where steps 7 and 8 say the merge closes the ticket, say instead that
+   `/charting` on this ticket records and closes it. Collect
    answers or managed deferrals. If answers change the design, send @planner back to
    RE-PLAN (`pass: re-plan N`; it is `heavy`, so ask first). Its brief says the feature branch
    exists, so it cuts none. Re-present only the tiers that changed. Record deferrals in

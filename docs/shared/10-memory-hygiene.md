@@ -64,8 +64,9 @@ each with a proposed action and a Decision column. A finding that no memory entr
 report only. A repo whose main branch cannot be told is a row too, with the line to add to the
 workspace `CLAUDE.md`; it does not stop the run. It checks:
 
-- every `source_files` path still exists, case-exact, on the repo's main branch, and says
-  why a miss is one: a case mismatch, a rename, or a delete;
+- every `source_files` path still exists, case-exact, on the repo's main branch (a `contract`
+  memory's path may be on another workspace repo's), and says why a miss is one: a case
+  mismatch, a rename, a delete, or a path that was never there;
 - every backticked code symbol in the content still exists on main, with misses confirmed
   through Serena;
 - the stored memory still passes the `memory-lint` rules, which catches vocabulary drift;

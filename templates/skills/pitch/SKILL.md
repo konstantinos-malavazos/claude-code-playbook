@@ -360,6 +360,10 @@ verdict with no next line reads as an unfinished conversation.
    `<folder>/tickets/<name>/map.md` and `<folder>/tickets/<name>/issues/01-<slug>.md`. Each
    item's text is the whole file, the ticket's with `Type: research`.
 
+   Where the adapter has no command that creates a repo, as on local markdown, there is no
+   item 1: the folder stays local unless the user has made a repo for it. Posting the map file
+   makes the folder where it is missing.
+
    On a shared tracker, show the batch first, ask, and add `approved: yes — <who/when>`; the
    adapter says whether the tracker is shared. Then dispatch @poster at `light`, with the batch
    file's path and its folder.
@@ -387,9 +391,12 @@ verdict with no next line reads as an unfinished conversation.
 file's `built` line. The new repo has nothing to commit, because it is created empty on
 purpose; but where the ideas file is in a git repo the `built` line is an uncommitted edit
 there, and on a local-markdown tracker the map and ticket files are uncommitted too: name each
-under *Yours now*. Anything the batch did not post goes there as well. The next command is
-`/charting` against issue #1, in a fresh session, because charting is sized to one. Where
-issue #1 does not exist yet, there is no next command until it does.
+under *Yours now*. Anything the batch did not post goes there as well. For a hosted repo, also
+give under *Yours now* the clone command, `gh repo clone <owner>/<name>` (on another tracker,
+`git clone` with the new repo's url), and say to start the next session inside that clone; on
+local markdown, inside the folder. The next command is `/charting` against issue #1, in a fresh
+session, because charting is sized to one. Where issue #1 does not exist yet, there is no next
+command until it does.
 
 ## Stop condition
 

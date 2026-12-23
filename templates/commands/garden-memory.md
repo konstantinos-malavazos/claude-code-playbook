@@ -60,8 +60,9 @@ server of each repo in the workspace before the dispatch (`check-code`).
    `memory_id <TAB> check <TAB> finding <TAB> proposed_action`. `check` is `setup` or one
    of four checks:
    - `a-source-files`: every `source_files` path exists, case-exact, on the repo's main branch
-     (`git ls-tree`). A miss is explained as a case mismatch, a rename
-     (`git log --follow -M`), or deleted;
+     (`git ls-tree`); a `contract` memory's path may be on another workspace repo's main branch
+     instead. A miss is explained as a case mismatch, a rename (`git log --follow -M`), deleted,
+     or never there;
    - `b-code-symbol`: every backticked code symbol in the content still exists on main;
    - `c-lint`: the lint, re-run on the stored memory, catches vocabulary drift;
    - `d-duplicate`: near-duplicates: the same type, plus a similar title or overlapping `source_files`.

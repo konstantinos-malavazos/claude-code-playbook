@@ -72,8 +72,9 @@ adapter matches this project; 7, the two memories exist; 8, the layer specialist
 it reports as `skipped` counts as holding.
 
 **Check 6, the backlog exists, you read yourself** — a tracker read, inline. It holds when at
-least one work ticket, open or closed, carries a `From map #N` line under *Where this came
-from*: `/cut-backlog` writes that line only on a board you approved.
+least one work ticket, open or closed, carries a `From map #N` line (on a local-markdown
+tracker, `From map <effort-slug>`) under *Where this came from*: `/cut-backlog` writes that line
+only on a board you approved.
 
 Then look for an open `<LABEL-PREFIX>:map` issue, found by its label.
 

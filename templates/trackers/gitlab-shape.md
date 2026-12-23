@@ -50,7 +50,7 @@ the description and find children by search.
 | Verb | GitLab surface | Verified? |
 |---|---|---|
 | create | `glab issue create` | ☐ |
-| read | `glab issue view <n>` **and its notes** — `read` means the issue *and* its comments; find the flag or endpoint that returns them and verify it does | ☐ |
+| read | `glab issue view <n>` **and its notes** — `read` means the issue *and* its comments, labels and parent; find the flag or endpoint that returns each and verify it does | ☐ |
 | list | `glab issue list -F json` | ☐ |
 | comment | `glab issue note` — GitLab calls comments **notes** | ☐ |
 | close | `glab issue close` — takes **no** closing comment; note first, then close | ☐ |

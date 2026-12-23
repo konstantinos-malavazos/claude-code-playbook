@@ -124,7 +124,7 @@ deleted ticket leaves its number behind in the Decisions or Out-of-scope prose.
 | Verb | How |
 |---|---|
 | create | new file at the next free number in `issues/` |
-| read | read the file — **question and comments together**, which is what `read` means everywhere; see [`README.md`](README.md) |
+| read | read the file — **question and comments together**, which is what `read` means everywhere; see [`README.md`](README.md). The `Type:` line is its label, and the `map.md` beside its `issues/` folder is its parent |
 | list | read `issues/` |
 | comment | append under `## Comments` |
 | close | `State: resolved` |

@@ -55,7 +55,11 @@ than a missing one because the whole pipeline will honour it.
      `## Acceptance criteria (restated)`,
    - any **linked spec / design page** content that matters,
    - **explicit unknowns** the ticket leaves open (candidate questions for the grilling
-     gate later).
+     gate later),
+   - whether it is a **chart make** — its type label is a `make` one (the adapter's `read`
+     returns its labels and parent; on local files the label is the `Type:` line), or its
+     parent is a map — as
+     `chart make: yes | no` under `## Chart make`.
 4. Surface the **topic terms** (components, symbols, services) the next agent should
    search — but do NOT search them yourself.
 5. List the **likely repos** — one row per repo the ticket will touch, from what the ticket
@@ -87,4 +91,6 @@ than a missing one because the whole pipeline will honour it.
 ## Likely repos
 | key | path | why |
 ## Open questions / unknowns
+## Chart make
+chart make: yes | no
 ```

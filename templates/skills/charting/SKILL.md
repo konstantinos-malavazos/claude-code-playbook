@@ -21,8 +21,8 @@ session, until nothing is left to decide.
 
 ## Step 0 — orchestrator mode
 Load the `orchestrator-mode` skill before anything else. It holds for this whole run.
-Inline in this flow: the destination and grilling interviews, the research-list nod, the map and ticket reads, the frontier and whole-graph fetches, memory reads, the `.gitignore` check, a findings file already in `research/`, the resolution comment, the poster-batch and memory-entry drafts and gates, the read-back of a hand-posted batch, the `State:` stamp on a local `map.md`, the picture file, the checkpoint line.
-Dispatched in this flow: code questions → @serena-lookup, research → the research agents the `research` skill describes, a `prototype`'s build → general-purpose, tracker writes → @poster, memory writes → @memory-writer, git changes → @git-operator, a missing `.gitignore` line or the settled names' copy → general-purpose (a light writer). A `make` ticket is not dispatched from here: it is handed to its build command. Anything not listed inline is a dispatch.
+Inline in this flow: the destination and grilling interviews, the research-list nod, the map and ticket reads, the label check, the frontier and whole-graph fetches, memory reads, the `.gitignore` check, a findings file already in `research/`, the resolution comment, the poster-batch and memory-entry drafts and gates, the read-back of a hand-posted batch, the `State:` stamp on a local `map.md`, the picture file, the checkpoint line.
+Dispatched in this flow: code questions → @serena-lookup, research → the research agents the `research` skill describes, a `prototype`'s build → general-purpose, tracker writes → @poster, memory writes → @memory-writer, the session's own git changes → @git-operator (pipeline agents keep the git their charters give them), a missing `.gitignore` line or the settled names' copy → general-purpose (a light writer), the review of that copy → general-purpose (read-only). A `make` ticket is not dispatched from here: it is handed to its build command. Anything not listed inline is a dispatch.
 A command that loads this skill keeps its own step 0; this one adds nothing to it.
 
 ## The destination is an input
@@ -93,6 +93,11 @@ blocked, retitle — is one item in a batch. The steps below name one batch per 
   later item's text or target. The creator comes first in the file. The poster fills every
   placeholder in the one run, in the adapter's ticket reference form (`see #{design}` posts as
   `see #42` on GitHub).
+- **A batch that creates a map or ticket starts with `label` items**, one creating each label it
+  applies that the tracker does not have yet (check once; GitHub refuses a label that does not
+  exist). Each targets the repo, and its text is the adapter's label-create command, written out
+  (GitHub: `gh label create "<name>" --repo <owner>/<repo>`). Where the adapter's `label` verb
+  has no create step (Jira, GitLab, local files), the batch carries no such item.
 - **Close only by an explicit item.** A close is its own item, `close #<id>`, naming the ticket
   by its literal id, and it sits in the batch you show and the user approves. No resolution
   comment, state edit or body rewrite closes a ticket, and the poster refuses one that tries.
@@ -110,7 +115,8 @@ blocked, retitle — is one item in a batch. The steps below name one batch per 
   ticket they have just made for it, and they give you the new ids. **Once they say they pasted
   it, read the tracker back yourself** — a gate read, inline — for each item's text or state.
   All there → go on as after `done`. Otherwise say what is missing, make no further write, and
-  stop once no research agent is still running.
+  stop once no research agent is still running. **Before drafting a comment for a ticket, read
+  its comments** and leave out what is already there: an earlier hand-post can stop half-way.
 - **If a batch fails part-way**, read `poster.md` in the batch's folder. Re-draft only the
   items under its last `## Unposted`, with the real ids in place of any placeholder whose
   creator posted. That is a new payload, shown again and asked again where the rule above
@@ -426,8 +432,8 @@ the answer is stop, but say which situation you are in.
    surfaces**, the way is already clear and the effort fits one session: say so and stop.
    You do not need a map.
 3. **Create the map** — Destination and Notes filled in, Decisions so far empty, the fog
-   sketched into Not yet specified. It is the first item of the step 3-4 poster batch, with
-   `key: map`. Its title names the map's key — the tracker id of the ticket the effort hangs
+   sketched into Not yet specified. It is the first item after any `label` items in the step
+   3-4 poster batch, with `key: map`. Its title names the map's key — the tracker id of the ticket the effort hangs
    off, where there is one, else the map's slug — which is how a later lookup by key
    (`/start-massive`, `/resume-massive`) finds a hosted map.
 4. **Create the tickets you can specify now**, then wire the blocking edges — all in that one
@@ -510,6 +516,9 @@ the answer is stop, but say which situation you are in.
        resolution with the user and record it;
      - a `make:<layer>` on a map `/start-massive` charted → `/build-chart-ticket <KEY>#<NN>`,
        then `/resume-massive <KEY>#<NN>`, which records it;
+     - a make with no layer that writes a file, on a repo with no commit yet → it waits for
+       the bootstrap and is not handed over. Close it as *Out of scope* describes, the comment
+       and that line saying to build it after the bootstrap, so the map can still finish;
      - any other make → `/start-ticket <id>`. Its MR/PR takes `Ref:`, never a closing line
        (`commit-conventions`). Once it is built, `/charting` on this ticket records it.
 
@@ -601,7 +610,9 @@ drift from the first. The tickets are the record; the memory is the conclusion.
 **The settled names, where no later stage writes them** — off the solo path, on a repo that
 already has a `CLAUDE.md`. Show the lines that survived the prune. On a yes, dispatch
 general-purpose at `light`, with `tdd: not applicable — docs`: it writes only that
-`CLAUDE.md`, adds those lines, keeps every other line and runs no git.
+`CLAUDE.md`, adds the lines it does not already hold, keeps every other line and runs no git.
+Then a second general-purpose at `light`, read-only, checks that the diff adds only the shown
+lines.
 
 ## Stop condition
 
@@ -659,7 +670,8 @@ frontier, so regenerate the picture after.
 
 **Abandoned.** The destination turned out not to be worth reaching. Only the human calls this,
 at any point. This is a finished map, and the cheapest possible outcome — the one charting
-exists to make affordable. Close it as above; the closing comment says what was learned.
+exists to make affordable. Close it as above; the closing comment says the map was abandoned and
+what was learned.
 
 **All three end with the `next-steps` block, and they need three different next steps.**
 

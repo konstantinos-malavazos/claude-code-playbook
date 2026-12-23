@@ -273,6 +273,10 @@ The agent creates a **private** repo, after confirming the name with you, and th
 its issue #1. That is the [spine doc](01-the-solo-path.md)'s *repo is the gate's output*
 rule. It is why [the bootstrap](04-the-bootstrap.md) scaffolds and never creates.
 
+**You clone it.** The gate gives you the command, and you start the charting session inside the
+clone. On a local-markdown tracker no repo is created: the gate writes the map into a folder you
+name, you start the session there, and the bootstrap runs `git init`.
+
 **Issue #1 arrives seeded, not empty.** Otherwise charting opens by asking you what the
 project is, an hour after you told the gate.
 

@@ -115,9 +115,9 @@ GitHub equivalent is:
 
 ---
 
-## `~/.claude/settings.json` — model, env, hooks
+## `~/.claude/settings.json` — effort, hooks
 
-### `model` and `effortLevel`
+### `effortLevel`
 
 `effortLevel` takes `"low"` | `"medium"` | `"high"` | `"xhigh"`.
 

@@ -60,7 +60,7 @@ goes back to [charting](03-charting.md), the one place on the path that burns fo
 
 The gate starts by checking the eight seam checks, and it **changes nothing**. A read-only
 agent runs seven of them. The session reads the sixth, *the backlog exists*, off the tracker:
-a ticket carrying `From map #N` exists only on a board you approved. A check reported as
+a ticket carrying `From map #N` (`From map <effort-slug>` on a local-markdown tracker) exists only on a board you approved. A check reported as
 skipped, such as Serena on a *no* verdict, counts as holding. A failing check is never fixed
 here: not a missing memory, not a missing specialist, not one line of `CLAUDE.md`.
 

@@ -272,7 +272,7 @@ are children, that query starts returning **jobs**, and charting only knows how 
 never finished.
 
 They still came from the map, and that has to be recoverable. So each body carries the one
-line **`From map #N`** — `N` is the map issue's number, `#1` on a pitch-born repo — and no parent link. The history survives, and the map's tooling does
+line **`From map #N`** — `N` is the map issue's number, `#1` on a pitch-born repo — and no parent link. A local-markdown map has no number, so there the line reads `From map <effort-slug>`. The history survives, and the map's tooling does
 not see them.
 
 ---

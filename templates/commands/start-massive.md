@@ -24,7 +24,7 @@ the three hard rules, which nothing overrides:
 
 ## Step 0 — orchestrator mode
 Load the `orchestrator-mode` skill before anything else. It holds for this whole run.
-Inline in this flow: the guard's map lookup, the ticket fetch, the destination and grilling interviews, the research-tier ask, the map and whole-graph reads, poster-batch drafts and gates, the read-back of a hand-posted batch, the picture file, the paste-in text, the checkpoint line.
+Inline in this flow: the guard's map lookup, the ticket fetch, the destination and grilling interviews, the research-tier ask, the map and whole-graph reads, the label check, a ticket's comments before a draft, poster-batch drafts and gates, the read-back of a hand-posted batch, the picture file, the paste-in text, the checkpoint line.
 Dispatched in this flow: the context sweep → @context-gatherer, research → the research agents the `research` skill describes, tracker writes (map, tickets, edges, research results) → @poster. Anything not listed inline is a dispatch.
 
 ## Every dispatch
@@ -45,6 +45,11 @@ local-markdown tracker `map.md` and `issues/` too.
 **Look for a map, not for the folder:** `map.md` in the chart folder or, where the adapter
 keeps the map on a hosted tracker, a map issue for `$ARGUMENTS`, open or closed.
 
+- **A map batch that did not post in full** — `poster.md` in
+  `<workspace>/.claude/handoffs/$ARGUMENTS/` lists items of it under `## Unposted` that the
+  tracker still does not hold → offer to post them. On a yes, draft just those into
+  `poster-batch-6.md`, as *Posting a batch* says for a batch that failed part-way, then read
+  this guard again. On a no, the bullets below apply.
 - **A map with tickets under it** → **stop and say so.** This effort is already charted, and
   `/resume-massive $ARGUMENTS` walks it. Never chart over an existing map.
 - **A map with no ticket under it** → an earlier run stopped part-way through posting. Stop
@@ -118,8 +123,8 @@ Charting's no-fog exit applies, and on this path the fallback is named: `/start-
 
 ## 5. Write the map
 
-Draft `map.md`, in the charting skill's shape, as the first item of the step 5-6 poster batch,
-with `key: map`. Its title names `$ARGUMENTS`, which is how the guard finds a hosted map.
+Draft `map.md`, in the charting skill's shape, as the first item after any `label` items in the
+step 5-6 poster batch, with `key: map`. Its title names `$ARGUMENTS`, which is how the guard finds a hosted map.
 Nothing posts until the end of step 6. Three things this binding adds to **Notes**:
 
 - **One final commit message per repo the map will touch**, in your `commit-conventions`
@@ -223,12 +228,13 @@ to `dependency-graph.html` in the chart folder, after the research records, with
 step 6's, and they win over the `charting` skill's `/charting {n}`. Do not open it unless
 asked.
 
-Then say the next command is `/resume-massive $ARGUMENTS`, and **stop**.
+Then say the next command is `/resume-massive $ARGUMENTS` — or, where the map batch did not
+post in full, `/start-massive $ARGUMENTS` again, which offers to post the rest — and **stop**.
 
 **Close with the `next-steps` block**, after that paste-in text and never instead of it. It
 carries the two things the text above cannot: the chart folder's path and whether it is
-committed — this command writes files, so answer it — and that `/resume-massive $ARGUMENTS`
-runs in a **fresh** session, because one ticket per session is what the map is sized for.
+committed — this command writes files, so answer it — and that the next command runs in a
+**fresh** session, because one ticket per session is what the map is sized for.
 
 ## Posting a batch
 
@@ -246,6 +252,11 @@ Every tracker write in this file is one item in a batch.
   writes `#{<name>}` where the id goes, in the later item's text or target. The creator comes
   first in the file. The poster fills every placeholder in the one run, in the tracker's
   reference form.
+- **A batch that creates a map or ticket starts with `label` items**, one creating each label it
+  applies that the tracker does not have yet (check once; GitHub refuses a label that does not
+  exist). Each targets the repo, and its text is the adapter's label-create command, written out
+  (GitHub: `gh label create "<name>" --repo <owner>/<repo>`). Where the adapter's `label` verb
+  has no create step (Jira, GitLab, local files), the batch carries no such item.
 - **Close only by an explicit `close #<id>` item**, naming the ticket by its literal id.
   **Never delete.**
 - **On a shared tracker, and for any batch with a `close` item, show the batch first** — every
@@ -257,7 +268,9 @@ Every tracker write in this file is one item in a batch.
   ticket they have just made for it, and they give you the new ids. **Once they say they pasted
   it, read the tracker back yourself** — a gate read, inline — for each item's text or state.
   All there → go on as after `done`. Otherwise say what is missing, make no further write, and
-  hand back by step 8 once no research agent is still running.
+  hand back by step 8 once no research agent is still running. **Before drafting a comment for
+  a ticket, read its comments** and leave out what is already there: an earlier hand-post can
+  stop half-way.
 - **If a batch fails part-way**, read `poster.md` in the batch's folder. Re-draft only the
   items under its last `## Unposted`, with the real ids in place of any placeholder whose
   creator posted. That is a new payload, shown again and asked again where the rule above
