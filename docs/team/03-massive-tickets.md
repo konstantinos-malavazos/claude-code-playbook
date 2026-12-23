@@ -83,11 +83,12 @@ sentence is doing the work here.
 /resume-massive [<KEY>[#<NN>]]    one ticket per session — claim, dispatch, bookkeep
         │
         ├── grilling  → you, here, with the human
-        ├── research  → one background agent, claimed to it
+        ├── research  → one background agent, never claimed
         ├── task      → the human; claimed to them if it outlives the session
         └── make:<layer> → /build-chart-ticket <KEY>#<NN>
-                              gatherer delta → planner → @<layer>-specialist
-                              → review, but only when that repo has no other makes left
+                              branch → gatherer delta → planner → plan gate (tier approved)
+                              → @<layer>-specialist → review of this ticket
+                              → push, after the repo's last make
         │
         ▼
    frontier empties ──┬── DONE      → closing sequence, then stamp closed
@@ -103,6 +104,13 @@ rewrites it after every close. Click an open ticket and it gives `/resume-massiv
 **`/start-massive` charts and stops.** It does not claim the first ticket. Sizing the map is
 a whole session's work, and taking a ticket at the end of it spends the context that ticket
 needed.
+
+Research is what it does resolve, because that runs in the background. You approve the agents'
+tiers. Each agent posts nothing: it writes its findings to the chart's `research/` folder, and
+the session records each report in a batch you approve, with the gist comment, the `close`
+item and the rebuilt *Decisions so far*. Where a findings file is there and its ticket is
+still open, `/resume-massive` records it from that file. A run that stopped before the map
+posted can simply be run again.
 
 **One ticket per session** is not tidiness. A ticket is *sized* to a fresh context; two in one
 session means the second runs on the remains of the first. `research` is the only exception,
@@ -122,7 +130,12 @@ Where the repo has no such specialist file, `/build-chart-ticket` dispatches the
 
 **There is no track-allocation step, no slice fork, no aligner or integrator.**
 Charting already decomposed this effort; slicing a chart child again is slicing twice. This is
-the one place the massive flow is *simpler* than `/start-ticket`, not more complex.
+the one place the massive flow is *simpler* than `/start-ticket`, not more complex. It still
+has a **plan gate** after its planner, where you approve the specialist's tier and whether the
+final judge runs, and **every make ticket is reviewed** on its own delta, the verdict appended
+to the chart's `reviews/<repo>.md` as a `## <KEY>#<NN>` section. That file and the chart's
+`context.md` are all this command writes to the chart. A review that does not end in APPROVE
+leaves the ticket open and claimed, and nothing reports the work as landed.
 
 Cross-layer ordering is expressed as **blocking edges between tickets**, never as a hardcoded
 chain — on a given map the chain order often is not the order the work has to run in.
@@ -137,6 +150,18 @@ touch a repo runs days before its siblings exist, so it cannot describe their wo
 
 - First make ticket for a repo → creates the branch, commits with that message.
 - Every later one → rebases onto main, amends into the same commit.
+- The session's own git changes, the checkout, the rebase and the push, go to
+  `@git-operator`. The planner cuts a new branch and the specialist commits.
+- The push comes after the review's APPROVE, only when no other make ticket for that repo is
+  still unfinished, and where the repo's allowlist permits it. Until then the branch stays
+  local.
+- A branch that is already pushed is the one exception to one commit. A make ticket that needs
+  that repo says so at its tier gate and, on your yes, adds a new commit on the same branch.
+  Review fixes amend that commit while it is unpushed, never a pushed one. The branch is not
+  rebased or force-pushed, and the plain push updates the open pull request, so you open no
+  second one. On a no the ticket stops: merge the pull request, delete the branch locally and
+  on origin, and run it again.
+- A branch already merged is not built on again. The ticket gets a fresh branch.
 - A repo whose first make only graduates out of the fog later has no message yet; the walker
   asks for one then.
 
@@ -145,48 +170,48 @@ surface, not to edit quietly.
 
 ---
 
-## Two things that fail silently
+## A thing that fails silently
 
-Both were found by testing the plumbing rather than by reading it, and both look like
-bookkeeping until they cost you a map.
-
-**The review gate must exclude the ticket asking.** `/build-chart-ticket` reviews a repo only
-when no *other* make ticket for it is still open. It cannot count itself. It is still open
-while it asks, because the walker closes it afterwards. Count it and the answer is always
-*yes*, and the review never fires on any map.
+It was found by testing the plumbing rather than by reading it, and it looks like
+bookkeeping until it costs you a map.
 
 **A handed-off ticket must be claimed to whoever holds it.** The frontier is *open, unclaimed,
 blockers resolved*. A `task` waiting on a person has no blocking edge, so left unclaimed it
 stays takeable forever: every session picks it up, asks for the same thing, and ends. The
 frontier never empties, so the map can neither stall nor close. Claiming it to the person
-takes it off the frontier. That is the only way the frontier empties, and therefore the only
-way the *stalled* ending is reachable at all. The same applies to a `research` ticket: left
-unclaimed, the next session fires a second agent at a question already being answered.
+takes it off the frontier. `@poster` posts the claim, from a batch the session drafts. That is the only way the frontier empties, and therefore the only
+way the *stalled* ending is reachable at all. A claim you left on yourself is not a handoff: a
+later session picks that ticket up again.
+
+A `research` ticket is the exception: it is never claimed, on any tracker, because a hosted
+tracker takes only real users as assignees. A second session could start the same one, and
+that is accepted.
 
 ---
 
 ## The three endings
 
-**Done** — frontier empty *and* nothing open. Only then does the closing sequence run:
+**Done** — frontier empty *and* nothing open. Only then does the closing sequence run. It runs
+in rounds, one per session, and the map's Notes record which round it is in:
 
 | | |
 |---|---|
-| 1 | one `@release-reviewer` per repo, **release mode**, in parallel — over `origin/<main>..<branch>`, a branch range and not a tag range |
+| 1 | **round 1:** one `@release-reviewer` per repo, **release mode**, in parallel — over `origin/<main>..<branch>`, a branch range and not a tag range |
 | 2 | [`@map-reviewer`](../../templates/agents/map-reviewer.md), once, after all of them |
-| 3 | every finding becomes a new ticket — **the map does not close this round** |
-| 4 | one re-sweep, and only one. A third round means the map is wrong, not the code |
-| 5 | bank the memories: one, or a hub plus one per repo. Never one per ticket |
+| 3 | every finding becomes a new ticket, created by `@poster`, and the session ends — **the map does not close this round**. A clean round 1 goes straight to step 5 |
+| 4 | **round 2,** when those tickets are closed: one re-sweep of `@map-reviewer`, and only one. If it still finds something, you decide: close the map with the findings open, abandon it, or ticket them with no further review. A third round means the map is wrong, not the code |
+| 5 | bank the memories through `@memory-writer`, after you approve the text: one, or a hub plus one per repo. Never one per ticket |
 | 6 | hand the unproven, artifact-shaped criteria to [`/test-ticket`](../shared/07-the-flows.md) |
 | 7 | stamp `State: closed` on line 1 of `map.md` — last, and only here |
 
 Step 1 exists because the first repo reviewed got its verdict on day 3, before the consumers
 written on day 9 existed, and nothing has looked at it since.
 
-**Stalled** — frontier empty, tickets still open, every one waiting on somebody outside the
-session. **Never report this as finished, and never stamp it closed** — the day the blocker
+**Stalled** — frontier empty, tickets still open, every one waiting on somebody else.
+**Never report this as finished, and never stamp it closed** — the day the blocker
 clears it has to be pickable again. Name each waiting ticket and its owner; the owner is the
-ticket's claim. One `grilling` ticket asking *proceed without X, or wait?* refills the
-frontier.
+ticket's claim. A claim you left on yourself does not count as waiting. One `grilling` ticket
+asking *proceed without X, or wait?* refills the frontier.
 
 **Abandoned** — only the human calls it. Stamp it, skip the review sequence, stop.
 
@@ -199,8 +224,15 @@ cached it. `@map-reviewer` re-fetches them at close, so a criterion edited in we
 judged as it stands rather than as it was. This is easy to violate by accident. A ticket
 called *"pick the file naming convention"* wants to paste the criterion into its own question.
 
-**Anything the tracker owns.** These flows are read-only on the tracker, always. Every session
-ends by printing text for **you** to paste.
+**Anything the tracker owns.** These flows are read-only on the development ticket, always.
+Every session ends by printing text for **you** to paste. Writing the chart is a different
+act: the session drafts each batch of map writes, you approve it, and `@poster` posts it
+word for word. Where it is blocked, as on an MCP tracker, you paste the approved text
+yourself, and the session reads the tracker back before it carries on.
+A ticket closes only through an explicit `close` item in a batch you approved.
+A make ticket closes when it is built: `/resume-massive` posts its resolution comment and its
+`close` item in one batch. No pull request closes a chart ticket, so none carries a closing
+line.
 
 ---
 
@@ -209,8 +241,8 @@ ends by printing text for **you** to paste.
 - The decompose path and this one both say "large ticket" and they solve different problems.
   Fog is the discriminator, not size.
 - `/charting` reads as greenfield-only if you meet it through the solo path. It is not.
-- Two of the rules above (the self-counting review gate, the unclaimed handoff) are invisible
-  in a design read and fatal in a real run.
+- One of the rules above (the unclaimed handoff) is invisible in a design read and fatal in a
+  real run.
 - Sitting under `team/` says the **flow** needs other people, not that the **fog** does. A
   reader who takes the folder as the whole claim concludes a solo builder cannot chart an
   existing codebase. That is false, and it would send them to `/start-ticket` with nothing

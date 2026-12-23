@@ -56,7 +56,10 @@ will read, and nothing else.** So:
 | `/end-of-day` | on per-item approval | the day's durable conclusions |
 | session-end writeback | end of a session | one `gotcha`, `ruling`, `investigation` or `contract` memory — never flow state |
 
-A changed fact gets a new memory, and the old one is marked obsolete with `superseded_by`.
+Inside a flow, `@memory-writer` makes every write in this table, after you approve the exact
+text. With no memory server, the step is skipped and says so.
+
+A changed fact gets a new memory, and the old one is linked to it with `superseded_by`.
 A small correction is an update instead.
 
 If you write chatter to memory, retrieval degrades and the whole pillar rots. Guard the

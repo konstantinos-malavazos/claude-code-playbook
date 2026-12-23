@@ -9,8 +9,6 @@ description: >-
   branches, verifies exactly one commit per repo, and writes integrator.md to
   <workspace>/.claude/handoffs/<TICKET-ID>/. Never pushes.
 tools: Read, Grep, Glob, Bash, Write, Edit
-model: <strong-model-id>
-effort: high
 ---
 
 You are the release engineer for the decompose path. The slices were built one at a time, in
@@ -54,7 +52,7 @@ built.
   first, then by slice number). The last one is that repo's chain tip,
   `<TICKET-ID>_<slug>-slice-<K>`.
 - Confirm the final branch exists in each repo:
-  `git -C <repo> branch --list '<TICKET-ID>_<slug>'`. The orchestrator cut it off the repo's
+  `git -C <repo> branch --list '<TICKET-ID>_<slug>'`. The planner cut it off the repo's
   main branch. **Do not cut it yourself** — if it is missing, an earlier step did not run,
   and creating it here hides that.
 

@@ -225,21 +225,23 @@ Three of the four verdicts above end in *"the answer is per repo"*. That answer 
 somewhere, and **where** is the whole design.
 
 **It lives in `~/.claude/`, not in the project.** Put it inside the repo — a marker file,
-or the repo's own `.claude/settings.json` — and **the agent could write it and unblock
-itself**. §5's headline is *enforced by the harness, not by trust*. A guardrail the
-model can switch off is a suggestion with extra steps.
+or the repo's own `.claude/settings.json` — and **any ordinary repo edit could unblock the
+agent**, unnoticed. §5's headline is *enforced by the harness, not by trust*. A guardrail the
+model can switch off is a suggestion with extra steps. Outside the repo, adding a line is a
+crossing: the bootstrap, or adoption, shows you the exact line and writes it only after your
+yes.
 
 One file. One entry per repo, keyed by **remote URL rather than folder path**. What push
 risks is *where the content goes*, and keying on a folder path is the same rule-about-paths
 mistake the section above just retired. Up to three answers per entry, **all defaulting to
 no**:
 
-1. **May the agent push here?**
+1. **May the agent push branches here?**
 2. **Is this repo's `CLAUDE.md` its own?**
 3. **May that push land on `main`, `master` or `develop`?** (`trunk-push`, optional)
 
 ```
-   ~/.claude/  ─── outside every repo, so the agent cannot write it ────────┐
+   ~/.claude/  ─── outside every repo: a line is added only on your yes ────┐
    ┌──────────────────────────────────────────────────────────────┐        │
    │  THE ALLOWLIST — keyed by remote URL                          │        │
    │    …/weekend-project      push: yes    CLAUDE.md: yes         │        │
@@ -248,7 +250,7 @@ no**:
    └──────────────────────────────────────────────────────────────┘        │
         ▲                                    │                             │
         │ YOU answer, once, during           │ the hooks read it           │
-        │ the bootstrap                      ▼                             │
+        │ bootstrap or adoption              ▼                             │
         │                        ┌───────────────────────────┐             │
         │                        │  agent runs git push      │             │
         │                        │  agent stages CLAUDE.md   │             │
@@ -268,7 +270,7 @@ Three properties fall out, all of them wanted:
 | Property | Why it matters |
 |---|---|
 | **A repo you never listed is blocked** | New repos are safe with **no action from you**, and the live project stays safe **by omission rather than by being remembered**. |
-| **The agent adding a line is a crossing you see** | The [repo folder is the line](04-the-bootstrap.md#the-repo-folder-is-the-line) and this file sits outside it. The bootstrap **asks**, and you answer. |
+| **The agent adding a line is a crossing you see** | The [repo folder is the line](04-the-bootstrap.md#the-repo-folder-is-the-line) and this file sits outside it. The bootstrap **asks**, and you answer; [adoption](09-adoption.md) asks the same way. |
 | **`git add -A` / `git add .` stays blocked regardless** | The accidental sweep — the case §5 was really written for — is untouched by any of this. |
 
 **A bash script cannot judge provenance. You can.** So the human declares it once and the
@@ -311,7 +313,7 @@ Neither is a guardrail. So this doc writes them down as habits **and labels them
 
 | | Why it is not a guardrail |
 |---|---|
-| **Cost** — no employer is paying, and a background agent burns your own money | **A hook cannot see token spend.** The useful half is already done by choosing a sane default effort level rather than the most expensive one. |
+| **Cost** — no employer is paying, and a background agent burns your own money | **A hook cannot see token spend.** The useful half is already done: every dispatch's effort rides the tier ladder rather than the most expensive setting, and `deep`, `critical` and any `heavy` dispatch no plan approved always ask. |
 | **Skipping review** — solo, you can just not run the reviewers | **You can always decline to type the command.** Nothing at the tool layer can make you read the diff. |
 
 **This is the one section whose entire premise is that guardrails are the things trust is
@@ -416,7 +418,7 @@ meant:
   ship a rule with no teeth.
 
 Read this before your first bootstrap, alongside
-[04-the-bootstrap.md](04-the-bootstrap.md). That stage asks you the two allowlist
+[04-the-bootstrap.md](04-the-bootstrap.md). That stage asks you the allowlist
 questions, and it is where the first commit happens.
 
 ---

@@ -163,10 +163,11 @@ is three weeks old and still empty.
 /bootstrap
 ```
 
-**Step 1 is the only part that is yours.** Two questions, both about this repo, both
-defaulting to no: may the agent push here (yes), and is this repo's `CLAUDE.md` its own
-(yes). One line goes into `~/.claude/repo-allowlist`. Everything after this runs unattended,
-which is why step 1 comes first rather than in the middle.
+**Step 1 is the only part that is yours.** Three questions, all about this repo, each
+defaulting to no: may the agent push here (yes), is this repo's `CLAUDE.md` its own (yes),
+and, since the branch is `main` and you allowed pushing, may a push land on it (yes). You see
+the exact line, and on your yes it goes into `~/.claude/repo-allowlist`. Everything after this
+runs unattended, which is why step 1 comes first rather than in the middle.
 
 | Step | What it leaves behind |
 |---|---|

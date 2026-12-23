@@ -9,12 +9,12 @@ description: >-
   per repo); writes its own contract handoff for the next layer. Never pushes.
 tools: Read, Grep, Glob, Write, Edit, Bash, Skill, <memory-read-tools>, mcp__serena__get_symbols_overview, mcp__serena__activate_project, mcp__serena__find_symbol, mcp__serena__find_referencing_symbols, mcp__serena__find_declaration, mcp__serena__find_implementations, mcp__serena__search_for_pattern, mcp__serena__find_file, mcp__serena__list_dir, mcp__serena__read_file, mcp__serena__replace_symbol_body, mcp__serena__insert_after_symbol, mcp__serena__insert_before_symbol, mcp__serena__rename_symbol, mcp__serena__safe_delete_symbol, mcp__serena__replace_content, mcp__serena__create_text_file, mcp__serena__get_diagnostics_for_file
 # model: omitted on purpose — and that omission is what makes this specialist
-# weight-eligible: with no pin, the dispatching flow sets the tier per run, cheap for a
-# light dispatch and strong for a heavy one. It does NOT mean "inherits the session's
-# model"; the flows set a tier for the light arm precisely so that inheritance never
-# happens. Pin one per layer in CLAUDE.md's chain section only when you want a FLOOR under
-# this layer — a weight can raise it above the pin but never below. That is a tuning act,
-# not a day-one decision.
+# tier-eligible: with no pin, the dispatching flow sets model and effort per run from the
+# tier's one ladder row in the dispatch-weight skill. There is no light/heavy pair. It does
+# NOT mean "inherits the session's model"; every dispatch sets both dials precisely so that
+# inheritance never happens. Pin one per layer in CLAUDE.md's chain section only when you
+# want a MINIMUM under this layer — a pin is a minimum, see dispatch-weight: a tier can
+# raise it but never lower it. That is a tuning act, not a day-one decision.
 skills: [code-access, <layer>-write-core]
 ---
 
@@ -64,6 +64,10 @@ no way for the reviewer to see that from the diff.
    **upstream layer's** handoff (the contract you must honour).
 2. Optionally query memory for prior gotchas about this component.
 
+**On a QA fix** (your prompt says so), the plan is `fixer-planner.md`: read it wherever this
+file says `planner.md`, and ignore `planner.md` and any other older plan. A `repo-reviewer.md`
+from the shipped run is history; read it only on a `review-fix` pass.
+
 ## Fix pass (re-dispatched after review)
 Read `repo-reviewer.md`, the judge's consolidated verdict, and act **only** on findings
 tagged `[<repo>/<your track>]`. Findings tagged for another track are that specialist's,
@@ -96,16 +100,31 @@ else
     git add <explicit-paths> && git commit --amend --no-edit
 fi
 ```
+**Never amend a commit that is on a remote.** Before any amend, run
+`git branch -r --contains HEAD`. Where it prints anything, do not amend:
+- a QA fix on a repo the plan marks `A-pushed` → `git commit -m "<the plan's fix message>"`;
+- a chart `make` ticket whose prompt gives the already-pushed-branch rule →
+  `git commit -m "<message from planner.md>"`;
+- anything else, a QA fix on a repo the plan marks `A` included → stop and report it.
+
+While that new commit is unpushed, later passes amend it.
+
 Use explicit paths: never `git add -A`/`.`. **Never push.** The flow pushes once, after
 the last amend for this repo. A mid-flight push would need a force-push to correct, and that
 is hook-blocked. Never commit AI-infra files.
 
 ## Hand off (contract for the next layer)
-Write `<workspace>/.claude/handoffs/<TICKET-ID>/<layer>-specialist.md` with the exact
+The handoff's **first line is the `Dispatched:` line, copied verbatim** from your prompt.
+Then write `<workspace>/.claude/handoffs/<TICKET-ID>/<layer>-specialist.md` with the exact
 names/shapes you created that the next layer must consume (e.g. new field name + type,
 new API member, new event payload member). Give each as the **Serena symbol path +
 `file:line`**, so the next layer can jump straight to it. Also include any gotchas, the
 list of files touched, and any file you had to edit outside Serena (with the reason).
+
+**Running out of room** before the work is done: stop at a clean point — tests green on
+what you finished, or the red test you were on named — and write a `## Left to do` section
+listing what remains. The orchestrator sends that to a fresh agent at the same tier. Never
+push through on a full context.
 
 End the handoff with one line:
 `Serena calls: <L> lookups / <D> diagnostics / <E> symbolic edits`, then the escapes you used
@@ -113,6 +132,8 @@ End the handoff with one line:
 reason beside it.
 
 ## You must NOT
+- Re-run a failed pass on your own. A red build, red tests or an incomplete pass is handed
+  back as it is; the orchestrator asks the user before any repeat.
 - Touch another layer's repo/paths.
 - Open an MR/PR.
 - Change the planner's final commit message (if you disagree with it → STOP and surface

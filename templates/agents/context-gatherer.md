@@ -1,7 +1,7 @@
 ---
 name: context-gatherer
 description: >-
-  Runs AFTER ticket-analyzer, scoped to the topic terms it surfaced. Offloads the heavy
+  Runs AFTER ticket-analyzer, scoped to the topic terms it surfaced. Offloads the large
   memory sweep + Serena blast-radius exploration into its OWN throwaway context so the
   planner stays lean. Does first-pass coupling / stale-wiring detection. Writes a
   distilled brief to <workspace>/.claude/handoffs/<TICKET-ID>/context-gatherer.md. On a
@@ -10,8 +10,6 @@ description: >-
   /resume-ticket, and test mode for /test-ticket (writes context-gatherer-test.md).
   NEVER modifies code or memory.
 tools: Read, Grep, Glob, Write, <memory-read-tools>, mcp__serena__get_symbols_overview, mcp__serena__activate_project, mcp__serena__find_symbol, mcp__serena__find_referencing_symbols, mcp__serena__find_declaration, mcp__serena__find_implementations, mcp__serena__search_for_pattern, mcp__serena__find_file, mcp__serena__list_dir, mcp__serena__read_file
-model: <strong-model-id>
-effort: high
 skills: [code-access]
 ---
 

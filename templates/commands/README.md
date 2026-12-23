@@ -31,6 +31,8 @@ A command is just a saved prompt — usually one that **orchestrates agents in o
 The orchestrator (the main session) dispatches each agent, waits for its handoff file,
 and moves to the next.
 
+Every command opens with **step 0**: it loads the `orchestrator-mode` skill for the run and lists what the session does inline. Everything else is a dispatch: git changes go to `@git-operator`, memory writes to `@memory-writer`, tracker writes to `@poster`. Where a flow posts to the ticket, it shows you the exact text first and `@poster` posts it only on your yes. `/start-ticket` and `/fix-ticket` end with one closing comment that describes what was done and never closes the ticket. Where the tracker has a closing line (GitHub today, `Closes #<id>`), the merge of the pull request carrying it does; elsewhere the ticket stays open and you close it by hand. `/test-ticket` posts nothing on a clean pass, only a findings comment when a test found a bug. `/resume-ticket` always starts from one status digest, whatever the handoff folder holds.
+
 **Background work is the other model, and it does not wait.** Where a command dispatches an
 agent and carries on, **whoever spawned it owns checking on it** — at each multiple of its
 stated expectation. The harness notifies you when a background agent finishes and never
@@ -41,16 +43,18 @@ own runs. When a subagent hands the run back to its parent, the command runs it 
 foreground, in chunks that fit under the tool's maximum, or in the background with its
 expectation stated and checked as above. A hand-back after the tool stopped a run names
 what the subagent stopped; re-run it only once none of that is still running. Every such dispatch also states a persona, by the rule in the
-[agents README](../agents/README.md) — the same three answers, in the same order.
+[agents README](../agents/README.md) — the same three answers, in the same order — and a
+tier, which sets its model and effort from one row of the ladder in the
+[`dispatch-weight`](../skills/dispatch-weight/SKILL.md) skill.
 
 ## The set
 
 | Command | Orchestrates | solo | team |
 |---|---|---|---|
 | `start-ticket` | the full pipeline (analyzer → gatherer → planner → grilling → specialists → review) | ✓ | ✓ |
-| `fix-ticket` | QA bounce-back → diagnose → fix → amend in place | ✓ | ✓ |
+| `fix-ticket` | QA bounce-back → diagnose → fix → amend; an already pushed branch gets a new `fix(...)` commit, a merged one a new branch | ✓ | ✓ |
 | `test-ticket` | E2E staging test + bank/reuse a test recipe | ✓ | ✓ |
-| `resume-ticket` | reopen an in-flight ticket across sessions (delta mode) | ✓ | ✓ |
+| `resume-ticket` | reopen an in-flight ticket across sessions (delta mode); posts a closing comment, on your yes, when the work ends there | ✓ | ✓ |
 | `end-of-day` | daily memory nomination | ✓ | ✓ |
 | `garden-memory` | periodic memory hygiene | ✓ | ✓ |
 | `start-massive` | chart a foggy effort into a map of small tickets, then stop | — | ✓ |
@@ -61,12 +65,13 @@ what the subagent stopped; re-run it only once none of that is still running. Ev
 
 `end-of-day` and `garden-memory` are the two flows that exist only for memory, and they do not
 overlap. `end-of-day` nominates what today settled. `garden-memory` keeps what is already
-there healthy. The ticket flows write their own memory as part of landing.
+there healthy. The ticket flows write their own memory as part of landing, through `@memory-writer`, after you approve the text.
 
 The three `*-massive` templates are one flow and only work together — see
-[03-massive-tickets.md](../../docs/team/03-massive-tickets.md). They need the `charting`
-skill and a tracker adapter installed; `build-chart-ticket` also uses the layer specialists
-`/adapt-to-stack` generates, and falls back where a layer has none.
+[03-massive-tickets.md](../../docs/team/03-massive-tickets.md). They need a tracker adapter
+and the skills and agents listed in [setup](../../docs/shared/03-setup.md), the `charting`
+skill among them; `build-chart-ticket` also uses the layer specialists `/adapt-to-stack`
+generates, and falls back where a layer has none.
 
 **They are team-only, and the `charting` skill they run is not.** What the three add over
 `/charting` is a chart folder for an effort spanning several repos, a dispatch to the layer
@@ -81,7 +86,9 @@ draw that distinction twice, since the two sets sit in opposite ones.
 
 They are solo-only for a reason no flag can change: they dispatch
 [`decision-steward`](../agents/README.md), which stands in for the person whose decision it
-is. That is only defensible when that person is the one who typed the command.
+is. That is only defensible when that person is the one who typed the command. For the same
+reason they ask a **max tier at launch**: they cannot ask mid-run, so the launch answer is
+the only tier approval the walk has, and anything above it halts.
 
 **Any adapter drives them, but a shared tracker does not.** A night of unattended comments
 and closes is the largest batch of tracker writes this playbook produces, and guardrail 2

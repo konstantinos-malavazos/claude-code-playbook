@@ -7,6 +7,8 @@ Install at `~/.claude/tracker.md`. Tickets are GitHub issues. The `gh` CLI does 
 personal repo | no for a private solo repo>`. This answer decides whether writes need
 approval. See the audience rule in [`README.md`](README.md).
 
+**Ticket reference form:** `#<n>`, the `#` kept, as in `#42`.
+
 **No hook backs that approval on this adapter.**
 [`block-mcp-writes.sh`](../hooks/block-mcp-writes.sh) judges MCP tool calls only, and every
 verb here is a `gh` command run through the shell. On a shared repo the approval rule holds
@@ -26,7 +28,7 @@ by instruction alone.
 | reopen | `gh issue reopen <n>` |
 | edit body | `gh issue edit <n> --body-file <file>` |
 | link child to parent | `gh api repos/<owner>/<repo>/issues/<parent>/sub_issues -X POST -F sub_issue_id=<child-db-id>` |
-| label | `gh issue edit <n> --add-label "..."` / `--remove-label "..."` |
+| label | `gh issue edit <n> --add-label "..."` / `--remove-label "..."`. A label the repo does not have yet is created first: `gh label create "<name>" --repo <owner>/<repo>`, read back with `gh label list --repo <owner>/<repo> --search "<name>"` |
 | claim | `gh api repos/<owner>/<repo>/issues/<n>/assignees -X POST -f "assignees[]=<user>"`, then read it back |
 | mark blocked | `gh api repos/<owner>/<repo>/issues/<child>/dependencies/blocked_by -X POST -F issue_id=<blocker-db-id>` |
 | is this blocked? | `gh api repos/<owner>/<repo>/issues/<n> --jq '.issue_dependencies_summary.blocked_by == 0'` — `true` means takeable |

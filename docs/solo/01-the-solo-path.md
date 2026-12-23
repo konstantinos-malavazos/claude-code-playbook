@@ -78,7 +78,7 @@ leaves a tell in the repo or the tracker. Read these top to bottom and stop at t
 |---|---|
 | **Not started, or still in the gate** | No repo. |
 | **Stage 2 — charting** | The repo exists, and **the map issue is open**. |
-| **Adopted, setup not done** | The map issue is **closed**, its Notes carry an **`Adopted:`** line, and the repo has **no `CLAUDE.md`** (or one with no Serena verdict line). Run [`/adopt`](09-adoption.md) — it does only the setup half — not `/bootstrap`. |
+| **Adopted, setup not done** | The map issue is **closed**, its Notes carry an **`Adopted:`** line, there is **no setup commit** and **no *Run /cut-backlog (fresh session)* task**, open or closed — whatever `CLAUDE.md` holds. Run [`/adopt`](09-adoption.md) — it does only the setup half — not `/bootstrap`. |
 | **Stage 3 — the bootstrap** | The map issue is **closed**, and the repo has **no `CLAUDE.md`**. |
 | **Stage 4 — cutting** | `CLAUDE.md` and the layer specialists are on disk, and there are **no work tickets**. |
 | **Past the seam** | Work tickets exist, each carrying **`From map #N`**. |

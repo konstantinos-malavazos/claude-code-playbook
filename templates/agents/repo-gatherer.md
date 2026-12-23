@@ -8,7 +8,7 @@ description: >-
   <workspace>/.claude/handoffs/<TICKET-ID>/repo-gatherers/<key>.md for @context-gatherer's
   stitch mode to join. NEVER modifies code or memory, and never designs.
 tools: Read, Grep, Glob, Write, <memory-read-tools>, mcp__serena__get_symbols_overview, mcp__serena__activate_project, mcp__serena__find_symbol, mcp__serena__find_referencing_symbols, mcp__serena__find_declaration, mcp__serena__find_implementations, mcp__serena__search_for_pattern, mcp__serena__find_file, mcp__serena__list_dir, mcp__serena__read_file
-model: <fast-model-id>
+model: haiku
 effort: high
 skills: [code-access]
 ---

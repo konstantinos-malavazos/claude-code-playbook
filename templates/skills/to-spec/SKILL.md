@@ -3,9 +3,10 @@ name: to-spec
 description: >-
   Turn an approved planner.md into a slice-ready spec for a large ticket — the problem and
   the solution in user terms, the testing seam that proves each behaviour, and the behaviour
-  boundaries to slice along. Runs inside the /start-ticket DECOMPOSE path, after the planner
-  set slice-count > 1 and you approved the plan, and before /to-tickets. It is a thin
-  transform of briefs that already exist: no interview, no re-exploration of the codebase.
+  boundaries to slice along. Run by @planner in SPEC mode on the /start-ticket DECOMPOSE
+  path, after you approved a plan with slice-count > 1, and before to-tickets in the same
+  run. It is a thin transform of briefs that already exist: no interview, no re-exploration
+  of the codebase.
   Not for a normal single-slice ticket.
 ---
 
@@ -18,9 +19,9 @@ description: >-
 
 ## When this runs
 
-Only in the `/start-ticket` **decompose path** — the planner set `slice-count > 1` and you
-approved the plan. On a single-slice ticket this skill does not run and the pipeline
-proceeds as normal. The path is
+Only inside a `@planner` dispatch in **SPEC mode**, which the `/start-ticket` decompose
+path sends after you approved a plan with `slice-count > 1`. On a single-slice ticket this
+skill does not run. The path is
 [docs/shared/09](../../../docs/shared/09-decompose-path.md).
 
 ## Inputs — read these three, and nothing else
@@ -35,7 +36,7 @@ proceeds as normal. The path is
 ## What this adds — the only reason it exists
 
 The plan already holds the *how*: files, symbols, layers, commits. This spec adds the two
-things `/to-tickets` needs in order to cut good slices.
+things the `to-tickets` step of the same SPEC-mode run needs in order to cut good slices.
 
 1. **Testing seams** — where each behaviour is verified. Read `## Testing seams` in the
    repo's `CLAUDE.md` and name the produce/verify step or the integration entry point that
@@ -62,8 +63,8 @@ copy of the plan.
    seam usually cannot be sliced apart cleanly.
 5. State **out of scope**, and the **decisions that affect slicing** — a shared schema or
    contract, an ordering constraint. Name no file paths; they live in `planner.md`.
-6. Write the spec to `<workspace>/.claude/handoffs/<TICKET-ID>/slice-spec.md` and hand back
-   to the orchestrator, which runs `/to-tickets` next.
+6. Write the spec to `<workspace>/.claude/handoffs/<TICKET-ID>/slice-spec.md`, then load
+   `to-tickets` and continue in the same run.
 
 ## Output — write to `handoffs/<TICKET-ID>/slice-spec.md`
 

@@ -51,24 +51,28 @@ before it produced.** Step 1 is the exception, placed by a different rule.
 
 | # | Step | Why it is here |
 |---|---|---|
-| 1 | **Answer the two allowlist questions** — may the agent push here, and is this repo's `CLAUDE.md` its own | The only part of the stage that is **yours**. It goes first so everything after it runs unattended. Step 3's output also cannot be committed until it is answered. |
-| 2 | **Scaffold the stub** — the framework's own generator, **plus one empty folder per layer in the chain** | Nothing can be indexed, or pointed at, until code exists. |
+| 1 | **Answer the allowlist questions** — may the agent push branches here, is this repo's `CLAUDE.md` its own, and, where the branch is `main`, `master` or `develop`, may a push land on it | The only part of the stage that is **yours**. It goes first so everything after it runs unattended. Step 3's output also cannot be committed until it is answered. |
+| 2 | **Scaffold the stub** — the framework's own generator, **plus one folder per layer in the chain**, empty but for a `.gitkeep` | Nothing can be indexed, or pointed at, until code exists. |
 | 3 | **Write the repo's `CLAUDE.md`** — stack, build/test/run commands, the branch this repo ships from, layer chain, Serena verdict, the settled names | Step 5 reads the chain from it. The seam reads the verdict from it. The names are **copied** from the map's `Notes`, which charting pruned at the tail. This is their second and final home, and none is a valid answer. The branch is **detected**, not asked for. This stage runs inside a repo that already exists, so `git symbolic-ref refs/remotes/origin/HEAD` answers it. No extra step, no extra question. |
 | 4 | **Index Serena** — *only if the verdict says yes* | Needs step 2's code. An index of an empty folder proves nothing. |
 | 5 | **Generate the layer specialists and the stack skills** | Needs the chain from step 3 and the folders from step 2. |
 | 6 | **Check the installed tracker adapter matches this project's tracker** | **Verify, never install.** Installing is a global setup act. |
-| 7 | **Write the two memories** | Memory two names the layer chain, so the chain has to be declared first. |
+| 7 | **Write the two memories** — drafted for you to read, then written by `@memory-writer` | Memory two names the layer chain, so the chain has to be declared first. |
 | 8 | **Run every check, produce one report, stop** | The checks are the tail's, and this is the first repo they can run against. |
 
-### Step 1 — the two questions that are not yours to skip
+### Step 1 — the questions that are not yours to skip
 
-Two answers, both about **this repo**, both going into
+The answers are all about **this repo**, and they go on one line in
 [`~/.claude/repo-allowlist`](../../templates/hooks/repo-allowlist.sample):
 
 | Question | What it unlocks |
 |---|---|
-| **May the agent push here?** | `git push` on this remote. Unanswered, it stays blocked. |
+| **May the agent push branches here?** | `git push` on this remote. Unanswered, it stays blocked. |
 | **Is this repo's `CLAUDE.md` its own?** | Staging the `CLAUDE.md` step 3 is about to write. |
+| **May a push land on the trunk?** — asked only where the push answer is yes and the branch is `main`, `master` or `develop` | A push to that branch. Without a yes it stays blocked. |
+
+A folder with no remote has nothing to key a line on, so nothing is asked and every answer
+counts as no.
 
 **This step is not forced into position by a dependency, and every other step is.** It is
 placed first for a different reason. It is the **one crossing outside the repo folder** in
@@ -83,7 +87,8 @@ rather than something the hook works out.
 ### Step 2 — the stub is generator output *plus one empty folder per layer*
 
 The generator gives you a skeleton that builds and runs. It does not give you the shape of
-your chain, and step 5 needs that shape. Every specialist agent is handed
+your chain, and step 5 needs that shape. Each folder gets a `.gitkeep`, because git does not
+track an empty one. Every specialist agent is handed
 *"the area this repo is usually changed in: `<path>`"*. With no folders on disk, that path
 is a guess.
 
@@ -155,6 +160,9 @@ The *why* is the one part that fits nowhere else. It is exactly what `@context-g
 cannot find on its own, because the reasoning lives in a closed ticket on a map it never
 reads. See [05-forgetful.md](../shared/05-forgetful.md).
 
+The session writes no memory itself. It drafts each entry, shows you the exact text, and waits.
+After your yes, `@memory-writer` writes it exactly as approved.
+
 ---
 
 ## The repo folder is the line
@@ -175,9 +183,9 @@ Three things cross the line, and **one of them is a step**:
 
 | What crosses | Why it is fine |
 |---|---|
-| **Step 1, the allowlist answers** | The file is in `~/.claude/` precisely so the agent cannot write it. **You** answer. It only reads. |
+| **Step 1, the allowlist line** | The file is in `~/.claude/`, outside every repo, so no line lands there as part of ordinary repo work. **You** answer and see the exact line; after your yes a light writer appends that line and nothing else. |
 | **The tracker adapter's global path** | Step 6 only **reads** it. Nothing is written outside the repo. |
-| **The two memories** | Memory is not a folder you can revert. [05-forgetful.md](../shared/05-forgetful.md) already gates this: nothing enters memory un-reviewed. |
+| **The two memories** | Memory is not a folder you can revert. [05-forgetful.md](../shared/05-forgetful.md) already gates this: nothing enters memory un-reviewed, and `@memory-writer` writes only the text you approved. |
 
 **Step 5's output does not cross it.** The generated specialists and standards skills land
 in the repo's own `.claude/agents/` and `.claude/skills/`. They are facts about *this*
@@ -185,8 +193,9 @@ codebase, not your machine's configuration. That is what lets step 5 run unatten
 every other step.
 
 **Stage 3 ends with one commit, and only on an all-green report.** Something has to commit
-the `CLAUDE.md` step 3 writes, and the generated agent files with it. That commit uses
-**explicit paths, never `git add .`**, which the hook blocks whatever step 1 answered.
+the `CLAUDE.md` step 3 writes, and the generated agent files with it. `@git-operator` makes
+that commit, not the session. It uses **explicit paths, never `git add .`**, which the hook
+blocks whatever step 1 answered.
 [07-guardrails-when-solo.md](07-guardrails-when-solo.md) has the reasoning: the hook that
 blocks AI-infra staging expresses a rule about **provenance** as a rule about **paths**.
 The fix is a test, *would a fresh clone need this file?*, rather than another path
@@ -204,8 +213,8 @@ stage 3's to make true. Item 6 is *the backlog exists*. It belongs to stage 4, a
 the one thing the report cannot speak to.
 
 ```
-       1. the two allowlist questions ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─► ~/.claude/repo-allowlist
-              YOU answer; the agent only reads                       (you answer, once)
+       1. the allowlist questions ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─► ~/.claude/repo-allowlist
+              YOU answer and see the line                            (written after your yes)
                      │
    ┌─ THE REPO FOLDER┼─ Claude works alone from here on ───────┐
    │                 ▼                                         │
@@ -295,9 +304,12 @@ So *did stage 3 finish?* has the same answer as *how far did it get?*: **run it 
 The skipping is what makes that cheap. A re-run against a finished repo prints the report
 you lost.
 
-**Green also hands over.** Stage 3 closes charting's *Run /bootstrap (fresh session)* task
-and opens *Run /cut-backlog (fresh session)*, claimed to you. Both are tracker writes,
-outside the line, so you see them first. The task is a reminder, not a second tell: the
+**Green also hands over, once the commit is in.** Stage 3 closes charting's
+*Run /bootstrap (fresh session)* task and opens *Run /cut-backlog (fresh session)*, claimed to
+you. Both are tracker writes, outside the line, so you see them first: the session drafts them
+as one batch, shows every item exactly as it will post, and after your yes `@poster` posts it.
+Where the poster is refused, you post them by hand and the session reads them back. The close
+is an explicit item, because no pull request will close that task. The task is a reminder, not a second tell: the
 commit is still what says stage 3 finished. Red writes nothing to the tracker.
 
 ---

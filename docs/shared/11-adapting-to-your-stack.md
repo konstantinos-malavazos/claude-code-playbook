@@ -85,23 +85,22 @@ under a *"sequential implementation chain (mandatory order)"* section. That is t
 human reads to see the whole picture. The flow never reads it. Run inside a repo, it
 generates that repo's layer, from that repo's own file.
 
-**Optionally, name a model per layer.** The chain section takes an optional model id
-against each layer. If you state one, the flow writes it into that specialist's `model:`.
-If you leave it out, the flow omits the field entirely — and **that omission is what makes
-the specialist weight-eligible**: the dispatching flow then sets its tier for each run,
-cheap for a light dispatch and strong for a heavy one. It does not mean the specialist
-inherits whatever you picked for the session; the flows set a tier on the light arm
-precisely so that inheritance never happens. Leaving it out is **the normal day-one
+**Optionally, name a model per layer.** The chain section takes an optional model against
+each layer, as a family alias (`haiku`, `sonnet`, `opus`). If you state one, the flow writes
+it into that specialist's `model:`. If you leave it out, the flow omits the field entirely —
+and **that omission is what makes the specialist tier-eligible**: the tier row picks model
+and effort for each run. It does not mean the specialist inherits whatever you picked for the
+session; every dispatch sets both dials precisely so that inheritance never happens. Leaving it out is **the normal day-one
 answer**. Three reasons for that on a new repo:
 
 - On day one the repo is a stub. Knowing a layer is mechanical means having worked in it.
 - Deriving *schema is mechanical, frontend is design-heavy* from a layer's **name** is the
   artifact guessing.
-- **Model ids rot.** A written-in id is N files to update the day it changes. Omitting it
-  is zero.
+- **A written-in model is N files to update** the day you change your mind. Omitting it is
+  zero.
 
-State one only when you want a **floor** under that layer — a weight can raise a dispatch
-above the pin, never below it. That is usually months later, or on an existing codebase
+State one only when you want a **minimum** under that layer — a pin is a minimum: a tier can
+raise a dispatch above the pin, never below it. That is usually months later, or on an existing codebase
 whose layers you have lived in.
 
 ### 2. One specialist agent per layer — generated
@@ -117,7 +116,7 @@ once per layer and fills in what `CLAUDE.md` already knows:
 | the **contract** it reads from the previous layer and writes for the next | chain **order** — the neighbours either side |
 | the **write-core** skill it preloads, on its `skills:` line beside `code-access` | the `<layer>-write-core` generated in step 4, named for the layer |
 | every `<…>` placeholder on its **`tools:`** line — today that is `<memory-read-tools>` | the answers the installer recorded in `~/.claude/.playbook-install.json`; with no such record the flow stops and asks you |
-| its **model** | the optional per-layer id as a floor, or omitted so the weight sets the tier per run. Pinning one also deletes the template's `# model:` comment, which explains an omission a pinned file no longer has |
+| its **model** | the optional per-layer model as a minimum, or omitted so the tier row sets model and effort per run. Pinning one also deletes the template's `# model:` comment, which explains an omission a pinned file no longer has |
 
 **The `tools:` row is not decoration.** An unresolvable name in a `tools:` list is stripped
 at launch with **no error**, so a specialist that shipped with the bracket still in it runs,
@@ -203,7 +202,7 @@ The honest cost is drift the flow will never fix. So it ends with a report. Like
 | **skipped** | already existed, untouched |
 | **disagrees with `CLAUDE.md`** | the file names a path, command or layer the chain no longer says. Yours to reconcile |
 | **still a scaffold** | the file is still carrying the template's `<PLACEHOLDER>` angle brackets |
-| **stale model comment** | a specialist generated before the weight rules landed, whose `# model:` comment **asserts** that the omission means it inherits the session's model. Prose drift only — the tier is set by the dispatching flow, which is installed globally — so reporting it is the whole remedy |
+| **stale model comment** | a specialist generated before the tier rules landed, whose `# model:` comment **asserts** that the omission means it inherits the session's model. Prose drift only — the tier is set by the dispatching flow, which is installed globally — so reporting it is the whole remedy |
 | **missing Skill grant** | a specialist generated before agents were granted `Skill`, whose `tools:` line still lacks it — so it cannot load any skill on demand: not the `tdd` skill a current body points it to, nor the standards skill an older body tells it to load. A real gap, not prose drift. The flow never overwrites the file; you add `Skill` to its `tools:` line by hand |
 | **no code-access preload** | a specialist generated before the code access protocol moved into the `code-access` skill: no `code-access` entry on its `skills:` line, its own older copy of the protocol, and no `Serena calls:` line — so the reviewer flags every run it makes. The flow never overwrites the file; you move it aside and re-run the flow, then carry over your own edits |
 | **no write-core preload** | a specialist whose `skills:` line has no `<layer>-write-core` entry for its own layer — so it writes by the full standards skill, and a rule moved into the write-core never reaches it. The flow never overwrites the file; the remedy is the same move-aside-and-re-run |
@@ -262,7 +261,7 @@ The first item is yours. The rest are read off the flow's report.
       flow's failure to fill, not mine — a bracket left on `tools:` is stripped at launch in
       silence — so it goes back to the flow rather than into my editor.
 - [ ] Nothing came back as **stale model comment** — or if it did, I know it is prose drift
-      in a specialist generated before the weight rules landed, and that the behaviour is
+      in a specialist generated before the tier rules landed, and that the behaviour is
       already correct.
 - [ ] Nothing came back as **missing Skill grant** — or if it did, I added `Skill` to that
       file's `tools:` line by hand.

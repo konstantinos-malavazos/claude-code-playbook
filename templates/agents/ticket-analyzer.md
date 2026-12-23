@@ -6,7 +6,7 @@ description: >-
   to <workspace>/.claude/handoffs/<TICKET-ID>/ticket-analyzer.md. Does NOT query memory
   or navigate code (that is the context-gatherer's job, next). Does NOT plan.
 tools: Read, Write, Glob, <tracker-shell-tools>, <tracker-read-tools>
-model: <fast-model-id>
+model: haiku
 effort: high
 ---
 

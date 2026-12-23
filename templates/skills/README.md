@@ -80,16 +80,18 @@ than the two above:
 | `write-core` | **one per layer, generated, preloaded, never typed** — `<layer>-write-core`, the short write-time rule set both layer specialists list in `skills:`. **Must not set `disable-model-invocation`**, or the preload silently stops | ✓ | ✓ |
 | `adapt-to-stack` | a repo whose `CLAUDE.md` names a layer chain — generates one specialist, its slice-mode variant, one standards skill and one write-core skill per layer into that repo's own `.claude/`, and never overwrites | ✓ | ✓ |
 | `code-access` | **preloaded, never typed** — every agent that declares Serena tools lists it in `skills:`. The one copy of the code access protocol: read rules, escapes, the tool check and HALTED block, the "No active project" retry, and the paragraph every implementation dispatch carries. **Must not set `disable-model-invocation`**, or the preload silently stops | ✓ | ✓ |
-| `dispatch-weight` | **before every implementation dispatch** — classifies THAT dispatch `light` or `heavy` so the orchestrator sets the model for one run — the cheap tier on `light`, the strong one on `heavy`, and never below the specialist's own pinned floor. One definition, six call sites, and the no-specialist fallback dispatch | ✓ | ✓ |
-| `next-steps` | **at every flow's ending** — the four-field hand-back that says what landed, what is yours, the next command with its argument filled in, and whether it is this session or a fresh one. One definition, twenty-four call sites | ✓ | ✓ |
+| `dispatch-weight` | **before every dispatch** — classifies THAT dispatch into one of six tiers, and the dispatcher sets model and effort together from the tier's one ladder row. Also the approval, no-silent-repeat and pin-minimum rules, the starting tiers, the reviewer tier, and the no-specialist fallback dispatch | ✓ | ✓ |
+| `orchestrator-mode` | **every flow loads it at step 0**; outside a flow the session offers it once and switches on your yes. The session dispatches instead of working: gates, small gate reads, memory reads and its own notes stay inline; git, memory and tracker writes go to `@git-operator`, `@memory-writer` and `@poster` | ✓ | ✓ |
+| `check-code` | **loaded by orchestrator-mode** before every code dispatch — the Serena pre-flight (route C included), the memory server's status, the agent type, and the Environment block | ✓ | ✓ |
+| `next-steps` | **at every flow's ending** — the four-field hand-back that says what landed, what is yours, the next command with its argument filled in, and whether it is this session or a fresh one. One definition, used by every flow | ✓ | ✓ |
 | `review-guidelines` | loaded by the repo reviewer — your house review standard. **Ships as a stub you fill in**; until then the reviewer uses its own severity terms | ✓ | ✓ |
 | `tdd` | test-first feature/bug work (red-green-refactor) | ✓ | ✓ |
 | `diagnose` | hard bugs / performance regressions | ✓ | ✓ |
 | `grilling` | stress-testing a plan; the deferred-decision gate | ✓ | ✓ |
 | `wait-what` | **you type it** — the last message did not land, so it gets re-pitched simply | ✓ | ✓ |
-| `retro` | **you type it** — a finished session → proposed playbook improvements, most severe first, each naming the file to change. Files nothing | ✓ | ✓ |
+| `retro` | **you type it** — a finished session → proposed playbook improvements, most severe first, each naming the file to change. Files only the items you pick and approve | ✓ | ✓ |
 | `handoff` | **you type it, or `context-checkpoint` sends the model to it** — compact this session into one file a fresh session resumes from | ✓ | ✓ |
-| `context-checkpoint` | **run by the orchestrator at `/start-ticket`'s gates** — measures how full this session's context is from its own transcript, logs every check, and on a recommendation sends the model to `handoff` and stops at the gate. **Ships `occupancy.py` and `tests.py`** | ✓ | ✓ |
+| `context-checkpoint` | **run by the orchestrator after each dispatch returns (at most once per step) and at a flow's named gates** — measures how full this session's context is from its own transcript, logs every check, and on a recommendation sends the model to `handoff` and stops at the gate. **Ships `occupancy.py` and `tests.py`** | ✓ | ✓ |
 | `memory-schema` | before any memory WRITE — enforces your memory server's call shape. **Ships a filled-in `forgetful.SKILL.md` alongside the placeholder** | ✓ | ✓ |
 | `memory-lint` | a memory write blocked with a `FAIL <rule>:` line, or editing its `vocab.json` — the rules every memory write must pass, kept as data and checked by `lint.py`; its hook blocks a failing write. **Ships `lint.py`, `vocab.json` and `garden_check.py`, which `/garden-memory` runs** | ✓ | ✓ |
 | `research` | a decision blocked on an **outside** fact — third-party docs, a vendor API, a spec | ✓ | ✓ |
@@ -97,8 +99,8 @@ than the two above:
 | `wizard` | manual work only a human can do — writes a bash script that walks them through it stage by stage. **Ships `template.sh`; copy both or neither** | ✓ | ✓ |
 | `prototype` | a design question nobody can settle on paper — throwaway code built to be reacted to and then deleted | ✓ | ✓ |
 | `charting` | an effort too big for one session and too foggy to plan — maps it into tickets on the tracker | ✓ | ✓ |
-| `to-spec` | **decompose path only** — an approved plan → a slice-ready spec naming the testing seams and behaviour boundaries | ✓ | ✓ |
-| `to-tickets` | **decompose path only** — that spec → independent vertical slices + an approval board, then STOPS | ✓ | ✓ |
+| `to-spec` | **decompose path only, inside a `@planner` SPEC-mode dispatch** — an approved plan → a slice-ready spec naming the testing seams and behaviour boundaries | ✓ | ✓ |
+| `to-tickets` | **decompose path only, inside a `@planner` SPEC-mode dispatch** — that spec → independent vertical slices + an approval board, then STOPS | ✓ | ✓ |
 | `pitch` | a raw idea with no repo — the one-hour kill gate that ends in build, kill or park | ✓ | |
 | `bootstrap` | a decided-but-empty repo — scaffolds it and reports on the pipeline's preconditions. **Runs once per project** | ✓ | |
 | `cut-backlog` | a closed map + a scaffolded repo — cuts them into an ordered backlog of work units, approved on a board before anything is created | ✓ | |
@@ -144,7 +146,7 @@ field because it never overwrites. The worst an unasked run does is add files yo
 
 **Test 2 — the run is not the model's to start.** `wait-what` is *you* saying the last
 message did not land. `to-questionnaire` needs a recipient only you know exists. `retro` judges a
-session you decided was over. None is
+session you decided was over. None of the three is
 a run the model can decide to begin, so the field makes them typed-only rather than
 confirmation gates.
 
@@ -156,8 +158,8 @@ return. The field blocks the Skill tool. So the dispatch fails, the flow stops m
 it asks you to type the thing. `prototype` writes files and still gets no field, because
 `charting`'s ticket-types table names `/prototype` as what backs a `prototype` ticket.
 `to-spec` and `to-tickets` are the same case and the sharpest one: `/start-ticket` dispatches
-both mid-flow, so the field would stop the decompose path at the dispatch and ask a human to
-type a step the orchestrator was already running.
+`@planner` in SPEC mode, which runs both mid-flow, so the field would stop the decompose path at the dispatch and ask a human to
+type a step the orchestrator was already running. `orchestrator-mode` is the widest case: every flow loads it at its step 0, so the field would stop every flow on its first line.
 `bootstrap` step 5's *Run `/adapt-to-stack`* is why `adapt-to-stack` has none either.
 `handoff` passes Test 2 when you type it, but `context-checkpoint` sends the model to it at a
 gate when the session is full, so it carries no field. It still never ends the session: the

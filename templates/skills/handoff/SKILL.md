@@ -35,6 +35,11 @@ inside the ticket folder:
 - **First line, exactly:** `Resume: ticket=<TICKET-ID> gate=<gate> next=<re-entry step>`,
   where `<re-entry step>` is the `/start-ticket` step the next session starts at. That line
   is what `/resume-ticket` reads.
+- **Then one line per repo the ticket branched:** `Branch: repo=<key> sha=<short sha> ahead=<n>`,
+  from `git -C <repo> log -1 --format=%h <branch>` and
+  `git -C <repo> rev-list --count origin/<main-branch>..<branch>`. `/resume-ticket` compares
+  them with the branch and stops on a mismatch: a branch that moved after the checkpoint
+  makes the checkpoint wrong.
 - **One file per gate, never superseded.** Each checkpoint writes a new file; the next
   session takes the newest by its `<utc>`. The rest of this skill applies unchanged.
 

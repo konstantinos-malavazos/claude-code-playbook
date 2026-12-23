@@ -55,8 +55,8 @@ NEVER_INSTALL = {
     "skills/write-core",
 }
 
-# README.md is documentation for the template set, not an installable unit. It also
-# contains illustrative `model: <strong-model-id>` lines that would trip the
+# README.md is documentation for the template set, not an installable unit. It may
+# also show illustrative `model:` / `tools:` lines with tokens that would trip the
 # placeholder gate if copied.
 SKIP_NAMES = {"README.md"}
 
@@ -71,19 +71,21 @@ RETIRED_HOOKS = {"cleanup-handoffs"}
 
 # The frontmatter keys the harness resolves. A placeholder left in any of these fails
 # silently or on first dispatch; anywhere else in the file it is prose and stays --
-# with one allow-listed exception, BODY_FILL_TOKENS below.
+# with one allow-listed exception, RETIRED_MODEL_TOKENS below.
 BLOCKING_KEYS = ("name", "model", "tools")
 BLOCKING_RE = re.compile(r"^(name|model|tools):.*?(<[a-z][a-z-]*>)", re.MULTILINE)
 TOKEN_RE = re.compile(r"<[a-z][a-z-]*>")
 
-# The exception. These two are named in PROSE -- the commands state which model tier a
-# dispatch weight maps onto -- so a body-only fill is the only way they ever get a value,
-# and an unfilled one leaves the orchestrator to guess the tier. They are filled anywhere
-# in the file, from `values` only and never from `delete`: a prose token deleted to the
-# empty string leaves a mangled sentence with no marker that anything was lost, which is
-# strictly worse than an unfilled token, which at least announces itself. Every other
-# lowercase token (<repo>, <workspace>, <n>, the memory tools) stays prose and survives.
-BODY_FILL_TOKENS = ("<strong-model-id>", "<fast-model-id>")
+# The exception, kept for COMPARISON ONLY. An older installer asked for two model ids and
+# filled these two tokens anywhere in a file, prose included. No shipped template carries
+# them any more and no install asks for them, but an older install's manifest still
+# records their answers and its files still hold the filled ids. _as_installed re-fills
+# older committed versions with them, so _matches_a_shipped_version reads such a file as
+# `outdated`, not as `edited`. Filled from `values` only and never from `delete`: a prose
+# token deleted to the empty string leaves a mangled sentence with no marker that
+# anything was lost. Every other lowercase token (<repo>, <workspace>, <n>, the memory
+# tools) stays prose and survives.
+RETIRED_MODEL_TOKENS = ("<strong-model-id>", "<fast-model-id>")
 
 
 # ---------------------------------------------------------------------------
@@ -444,7 +446,7 @@ def _fill_text(text, values, delete):
         if key not in BLOCKING_KEYS:
             # body line: fill the allow-listed tokens only, and never delete
             new = line
-            for tok in BODY_FILL_TOKENS:
+            for tok in RETIRED_MODEL_TOKENS:
                 val = values.get(tok)
                 if val and tok in new:
                     new = new.replace(tok, val)
@@ -469,9 +471,10 @@ def apply_placeholders(paths, values, delete):
 
     Deleting a token from a `tools:` list must take its comma with it, or the list is
     left with a dangling separator. Deleting is restricted to the blocking keys, and so
-    is filling -- with one exception: the tokens in BODY_FILL_TOKENS are filled anywhere
-    in the file, from `values` only. Every other prose placeholder survives untouched,
-    and nothing outside the blocking keys is ever deleted.
+    is filling -- with one exception: the tokens in RETIRED_MODEL_TOKENS are filled
+    anywhere in the file, from `values` only, which only an older install still records.
+    Every other prose placeholder survives untouched, and nothing outside the blocking
+    keys is ever deleted.
     """
     changed = []
     for path in paths:
@@ -895,15 +898,22 @@ def tracker_detect(home, cwd):
 #           only agent declaring `<tracker-read-tools>` that grants no Bash of its
 #           own, so on a CLI adapter it is the only one the delete actually
 #           disables — and it is the one that runs FIRST.
+#           @poster holds no shell of its own either: on a CLI adapter it posts
+#           through this same grant.
 #   mcp   — whether `<tracker-read-tools>` has anything to be filled in WITH.
+#   write — what `<tracker-write-tools>` is filled with: the tool @poster WRITES the
+#           tracker with, beyond its shell. Only local-markdown has one (Edit — a
+#           tracker write there is a file edit). "" deletes the token: a CLI adapter
+#           posts through the shell, and on an MCP adapter the hook refuses every
+#           subagent MCP write, so @poster hands its text back instead.
 #
 # Edit HERE when an adapter is added. The keys are the tracker unit ids, i.e. the
 # file names under templates/trackers/ without the .md.
 TRACKER_ROUTES = {
-    "github":         {"shell": "Bash", "mcp": False},  # drives `gh`
-    "gitlab-shape":   {"shell": "Bash", "mcp": False},  # a shape, written around `glab`
-    "jira":           {"shell": "",     "mcp": True},   # an MCP server
-    "local-markdown": {"shell": "",     "mcp": False},  # files on disk — Read/Glob ARE the tracker
+    "github":         {"shell": "Bash", "mcp": False, "write": ""},      # drives `gh`
+    "gitlab-shape":   {"shell": "Bash", "mcp": False, "write": ""},      # a shape, written around `glab`
+    "jira":           {"shell": "",     "mcp": True,  "write": ""},      # an MCP server
+    "local-markdown": {"shell": "",     "mcp": False, "write": "Edit"},  # files on disk — Read/Glob ARE the tracker
 }
 
 # No adapter chosen at all — the "decide later" escape adds no tracker: line, so
@@ -918,7 +928,9 @@ TRACKER_ROUTES = {
 #
 # shell="" is the safe half: no adapter means nothing is known to need a CLI, and
 # claiming a shell was owed would invent a loss rather than miss one.
-TRACKER_ROUTE_UNKNOWN = {"shell": "", "mcp": True}
+#
+# write="" for the same reason: no adapter means no file edit is known to be owed.
+TRACKER_ROUTE_UNKNOWN = {"shell": "", "mcp": True, "write": ""}
 
 
 def tracker_route(adapter):
@@ -944,6 +956,8 @@ GRANT_TOKENS = {
     # Same capability, different half of it: naming a tracker tool is no use to an
     # agent that has no way to run `gh`.
     "<tracker-shell-tools>": "tracker",
+    # What @poster writes the tracker with beyond its shell (TRACKER_ROUTES "write").
+    "<tracker-write-tools>": "tracker",
 }
 
 
@@ -1075,6 +1089,8 @@ def audit_grants(spec_path, templates_agents, installed_agents,
         not_applicable.add("<tracker-shell-tools>")
     if not route["mcp"] or not (tracker_server or "").strip():
         not_applicable.add("<tracker-read-tools>")
+    if not route["write"]:
+        not_applicable.add("<tracker-write-tools>")
 
     rows, missing = [], {"memory": [], "tracker": [], "serena": []}
     if not os.path.isdir(templates_agents):
@@ -1302,10 +1318,11 @@ def merge_json(target, additions):
     Hook arrays merge entry-by-entry on the same rule: a matcher block that is already
     there is extended with the individual hook commands it is missing, never replaced.
 
-    An object whose every value is an object (`modelSettings`, keyed by model id) is a
-    collection other writers add members to. It is merged member by member even when
-    absent, so the record names each member, never the collection, and remove cannot
-    take a member someone else added. Each member's value is recorded under "values",
+    An object whose every value is an object (`modelSettings`, keyed by model id, which
+    an older installer wrote and remove still takes back) is a collection other writers
+    add members to. It is merged member by member even when absent, so the record names
+    each member, never the collection, and remove cannot take a member someone else
+    added. Each member's value is recorded under "values",
     so remove can tell a member still as we wrote it from one the user has since edited.
     """
     original = load_json(target)
@@ -1546,34 +1563,6 @@ def hook_wiring(snippet_path, memory_json_path, installed_hooks):
         if keep_blocks:
             result["hooks"][event] = keep_blocks
     return result
-
-
-# The effort default each recorded model gets in settings.json's modelSettings.
-MODEL_EFFORT = (("<fast-model-id>", "high"), ("<strong-model-id>", "medium"))
-
-
-def model_settings(ph_spec_path):
-    """The settings.json modelSettings block: an effortLevel per recorded model id.
-
-    modelSettings is keyed by full model id; an alias key is read by nothing, so a
-    recorded value that is empty, still a <token>, or not a full id is left out, and
-    each one that is not empty is named on stderr. Fast is built before strong, so
-    where the two ids are the same, strong's level stands. Returns {} when no id is left.
-    """
-    with open(ph_spec_path, encoding="utf-8") as fh:
-        values = json.load(fh).get("values") or {}
-    block = {}
-    for token, level in MODEL_EFFORT:
-        mid = str(values.get(token) or "").strip()
-        if not mid:
-            continue
-        if (mid.startswith("<") and mid.endswith(">")) or "claude-" not in mid:
-            sys.stderr.buffer.write((
-                "%s (%s) is not a full model id, so no effort default was written for it\n"
-                % (mid, token.strip("<>"))).encode("utf-8"))
-            continue
-        block[mid] = {"effortLevel": level}
-    return {"modelSettings": block} if block else {}
 
 
 def _hook_placements(doc):
@@ -1948,17 +1937,38 @@ def drop_retired_paths(added, snippet_path):
     return [p for p in added if not stale(p)]
 
 
-def plan_install(units, manifest, selected, spec=None, serena=None):
+# Units the user is MEANT to change after install. The installer ships them empty or as
+# a stub and tells the user to fill them in: the allowlist gets the repos Claude may push
+# to, the global CLAUDE.md gets the user's own rules, tracker.md gets its answers, a view
+# is filled by a skill, and the two stub skills get the user's schema and guidelines.
+# An edit to one of these is the setup working, not drift, so `update` never replaces
+# it with this version — doing so would undo that setup on every run (an emptied
+# allowlist blocks every push). Every other edited file is replaced, with a .bak.
+FILLED_IN_KINDS = ("allowlist", "claude-md", "tracker", "view")
+FILLED_IN_UNITS = ("skill:memory-schema", "skill:review-guidelines")
+
+
+def _filled_in_by_user(uid, unit):
+    """True for a unit the user is meant to fill in, which an update leaves alone."""
+    return uid in FILLED_IN_UNITS or unit.get("kind") in FILLED_IN_KINDS
+
+
+def plan_install(units, manifest, selected, spec=None, serena=None, replace_edited=False):
     """Decide, per selected unit, what an install run may actually do to it.
 
-    Nine actions. Two of them write a file and one deletes one:
+    Ten actions. Three of them write a file and one deletes one:
       * install        — nothing there yet
       * upgrade        — there, and still byte-identical to what we last wrote,
                          or equal to a version this clone shipped, or written by a
                          recorded sibling of an exclusive group being switched away from
       * current        — there, ours, and already the version we ship
-      * skip-edited    — there, changed since we wrote it, and matches nothing
-                         this clone ever shipped. Left alone. Reported.
+      * replace-edited — there, changed since we wrote it, and matches nothing this
+                         clone ever shipped, on an UPDATE (`replace_edited`). Replaced
+                         with this version; install.sh keeps the old copy as a .bak
+                         first. Reported.
+      * skip-edited    — the same on an install re-run, or for a file the user is
+                         MEANT to fill in (see _filled_in_by_user), or one written by
+                         an exclusive sibling. Left alone. Reported.
       * skip-foreign   — there, and no record of us putting it there. Left alone.
       * orphan         — recorded, this clone no longer ships it, and still on disk.
                          Reported only.
@@ -1968,8 +1978,16 @@ def plan_install(units, manifest, selected, spec=None, serena=None):
                          deleted, its record dropped. See _retired_hook_row.
       * retire-kept    — the same, but the file is the user's and stays.
 
-    'skip-edited' is decision 8 and half of decision 7 in one line: an upgrade that
-    clobbers an edited file is the same bug as a bad uninstall.
+    'replace-edited' keeps an update from freezing a file forever: a file that matches
+    no version this clone shipped is never brought up to date otherwise. It is never a
+    silent clobber — the old copy is kept beside it and named in the summary. A file
+    the user is meant to fill in is the exception: replacing it would undo the setup
+    the installer itself asked for, on every update. Only `update` replaces: an install
+    re-run (a Serena route switch, a tracker switch) shows the user a confirm screen
+    about a different change and keeps their edit, as it always has.
+
+    `replace_edited` is True on `update` only. Every caller in install.sh passes the
+    run's mode, so the confirm preview and the run plan from the same arguments.
 
     `spec` is the recorded placeholder answers, and it is what turns `current` into
     `upgrade` for a file that lost a grant. Optional because a fresh install has no
@@ -1979,7 +1997,7 @@ def plan_install(units, manifest, selected, spec=None, serena=None):
     one, a `current` unit whose template names a Serena tool is `upgrade`: the file
     holds the recorded route's tool names, and on route C its per-repo servers, which
     the prefix rewrite and the route C wiring never match. An edited file stays
-    `skip-edited`.
+    `replace-edited` or `skip-edited`.
     """
     recorded = manifest.get("units") or {}
     config = manifest.get("config")
@@ -2044,6 +2062,8 @@ def plan_install(units, manifest, selected, spec=None, serena=None):
                     action = "current"
             elif shipped == "older":
                 action = "upgrade"
+            elif replace_edited and not _filled_in_by_user(uid, unit):
+                action = "replace-edited"
             else:
                 action = "skip-edited"
         elif rec.get("source_hash") == unit["source_hash"]:
@@ -2243,8 +2263,6 @@ def main(argv):
         out(unmerge_json(a[0], json.loads(read(a[1]))))
     elif cmd == "hook-wiring":
         out(hook_wiring(a[0], a[1], a[2:]))
-    elif cmd == "model-settings":
-        out(model_settings(a[0]))
     elif cmd == "unwire-hooks":
         out(unwire_hooks(a[0], a[1:]))
     elif cmd == "verify-wiring":
@@ -2260,7 +2278,9 @@ def main(argv):
         spec = load_json(a[3]) if len(a) > 3 else None
         # Optional 5th and 6th: this run's Serena prefix and route, either may be "".
         serena = (a[4], a[5]) if len(a) > 5 else None
-        tsv(plan_install(units, manifest, selected, spec, serena))
+        # Optional 7th: the run's mode. Only `update` replaces an edited file.
+        replace = len(a) > 6 and a[6] == "update"
+        tsv(plan_install(units, manifest, selected, spec, serena, replace))
     elif cmd == "plan-state":
         # Optional 3rd arg: the recorded placeholder answers, for the same reason
         # plan-install takes an optional 4th — a unit that lost a fill is not

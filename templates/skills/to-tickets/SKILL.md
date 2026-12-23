@@ -1,12 +1,12 @@
 ---
 name: to-tickets
 description: >-
-  Split a slice-ready spec from /to-spec into independent vertical-slice work-units for a
-  large ticket, then render an approval board and STOP. Each slice is a thin COMPLETE path
+  Split the slice-ready spec from the to-spec step of the same SPEC-mode run into independent
+  vertical-slice work-units for a large ticket, then render an approval board and STOP. Each slice is a thin COMPLETE path
   through every layer of the chain it needs, verifiable on its own testing seam. Writes one
   work-unit per slice under handoffs/<TICKET-ID>/slices/ plus a slice-board.md carrying the
   dependency waves and a DAG, for you to accept or edit. Internal work-units only — it never
-  writes to the tracker. Runs inside the /start-ticket DECOMPOSE path, after /to-spec and
+  writes to the tracker. Run by @planner in SPEC mode, after to-spec in the same run and
   before the orchestrator dispatches any slice.
 ---
 
@@ -20,8 +20,8 @@ description: >-
 
 ## When this runs
 
-Only in the `/start-ticket` **decompose path** — the planner set `slice-count > 1` — after
-`/to-spec` has written `slice-spec.md`.
+Only inside the `@planner` SPEC-mode dispatch of the `/start-ticket` **decompose path**,
+after `to-spec` has written `slice-spec.md`.
 [docs/shared/09](../../../docs/shared/09-decompose-path.md) is the whole path.
 
 ## Inputs
@@ -66,8 +66,9 @@ no consumer has no observable result to demonstrate.
      it, so that region is placeholdered and nothing depends on it. Write the work-unit,
      declare the **deferred region** and the question it waits on, and mark every criterion
      that touches it **deferred**. The specialist leaves a **fail-loud stub** there — the
-     layer's equivalent of `throw NotImplemented("<TICKET-ID> — <question>")` — and never a
-     silently guessed default. The rest of the slice still proves on its seam.
+     layer's equivalent of `throw NotImplemented("<TICKET-ID> Q<n> — <question>")`, with
+     `Q<n>` the question's number in `open-questions.md` — and never a silently guessed
+     default. The rest of the slice still proves on its seam.
    - **PARKED** — the deferral decides whether the slice exists at all, or where its
      boundary falls. **Write no work-unit file**; render a parked card on the board instead.
      `@planner` promotes it in RE-PLAN when the answer arrives, via `/resume-ticket`.
@@ -88,10 +89,13 @@ board. Rename them here and each agent silently reverts to flagging a stub as a 
    `<workspace>/.claude/handoffs/<TICKET-ID>/slices/slice-<N>.md` — for READY and DEFERRED
    REGION slices only. **A PARKED slice gets no file.**
 5. Render `<workspace>/.claude/handoffs/<TICKET-ID>/slice-board.md`, including a **Parked**
-   section if any slice is parked. Omit that section when none is.
-6. **STOP and present the board.** On approval the orchestrator dispatches the READY and
-   DEFERRED REGION slices one at a time, in board order. On an edit, re-slice and
-   re-render. Dispatch nothing yourself.
+   section if any slice is parked. Omit that section when none is. Every card carries the
+   slice's **tier** and its criterion, classified by the planner (one per layer where they
+   differ); a `deep` or `critical` tier is called out and marked `needs-user: yes`.
+6. **STOP and return the board's path.** The session shows the board, and approving it
+   approves the slice tiers on it. On approval the orchestrator dispatches the READY and
+   DEFERRED REGION slices one at a time, in board order. An edit comes back as a new
+   SPEC-mode dispatch carrying it: re-slice and re-render. Dispatch nothing yourself.
 
 ## Slice work-unit — write to `handoffs/<TICKET-ID>/slices/slice-<N>.md`
 
@@ -119,7 +123,7 @@ READY | DEFERRED REGION (<region> — pending <the open question>, owner <who>)
 - [ ] <criterion touching the deferred region> — **DEFERRED**, not scored until answered
 
 ## Deferred region (DEFERRED REGION lane only — omit for READY)
-- <region> — leave a fail-loud stub pending <question>. Never a guessed default.
+- <region> — leave a fail-loud stub carrying `<TICKET-ID> Q<n>`, pending <question>. Never a guessed default.
 
 ## Verify (testing seam)
 - <the seam from slice-spec.md that proves this slice's non-deferred criteria>
@@ -133,6 +137,7 @@ READY | DEFERRED REGION (<region> — pending <the open question>, owner <who>)
 
 ````
 # <TICKET-ID> — slice board           (approve to dispatch · edit to re-slice)
+Approving this board approves each slice's tier below. Deep/critical: <none | #N — why>.
 
 ## Waves (run one at a time: wave 1 first, then by slice number)
 | Wave 1                             | Wave 2 (after wave 1)          |
@@ -150,8 +155,8 @@ graph TD
 ```
 
 ## Cards
-- **#1 <title>** — READY · layers: <chain> · repos: <list> · verify: <seam> · blocked by: none
-- **#2 <title>** — DEFERRED REGION · ... · deferred region: <region>, pending <question>
+- **#1 <title>** — READY · tier: <tier> — <breadth|depth>: <criterion> · layers: <chain> · repos: <list> · verify: <seam> · blocked by: none
+- **#2 <title>** — DEFERRED REGION · tier: <tier> — … · ... · deferred region: <region>, pending <question>
 
 ## Parked (no work-unit file until the answer lands)
 - **#N <title>** — pending <the open question>, owner <who> — promoted on RE-PLAN
@@ -163,7 +168,8 @@ graph TD
   ticket.
 - **Never write to memory.** This is pre-merge and ephemeral.
 - **STOP at the board.** Dispatching slices is the orchestrator's job, after you approve.
-  End with the `next-steps` block: the board's path and the slice count; that approval is a
+  Inside a planner dispatch, return the board's path in your report. Run directly by a
+  human, end with the `next-steps` block: the board's path and the slice count; that approval is a
   yes typed here, or an edit that re-slices; and that a human who ran this directly has no
   orchestrator waiting — `/start-ticket`, with this ticket's id, is what dispatches the board.
 - **Every slice is vertical and independently verifiable.** Reject any slice that is one
@@ -175,7 +181,8 @@ graph TD
   finished.
 - **Dependencies are a DAG.** Merge any two slices that would form a cycle.
 - **If there is really only one slice, say so.** The ticket should not have entered the
-  decompose path — tell the orchestrator to fall back to the sequential pipeline. A human who
+  decompose path — say so in the report's `open:` line, and the session falls back to the
+  sequential pipeline. A human who
   ran this directly has no orchestrator to tell, so the `next-steps` block says it to them:
   there is no board to approve, `/start-ticket` with this ticket's id runs it sequentially,
   and nothing was written to the tracker, so nothing needs undoing.

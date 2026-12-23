@@ -5,15 +5,13 @@ description: >-
   session after every per-repo @repo-reviewer has written repo-reviewers/<repo>.md; walks
   every downstream consumer (contract/payload coupling, event topics, schema collisions,
   cross-repo symbol refs), owns the cross-repo acceptance criteria, reconciles the per-repo
-  verdicts and writes the consolidated FINAL verdict, with one re-pass weight per
+  verdicts and writes the consolidated FINAL verdict, with one re-pass tier per
   specialist, to repo-reviewer.md. RELEASE MODE:
   dispatched by /confirm-deployment over a <fromTag>..<toTag> delta for one repo; reviews
   the aggregate diff + a deploy-risk artifact scan and writes a per-repo GO/NO-GO.
   Writes only handoff files and chart reviews through Write/Edit (hook-enforced); Bash can
   still write files.
 tools: Read, Grep, Glob, Write, Edit, Bash, Skill, <memory-read-tools>, mcp__serena__get_symbols_overview, mcp__serena__activate_project, mcp__serena__find_symbol, mcp__serena__find_referencing_symbols, mcp__serena__find_declaration, mcp__serena__find_implementations, mcp__serena__search_for_pattern, mcp__serena__find_file, mcp__serena__list_dir, mcp__serena__read_file, mcp__serena__get_diagnostics_for_file
-model: <strong-model-id>
-effort: high
 hooks:
   PreToolUse:
     - matcher: "Write|Edit"
@@ -81,12 +79,15 @@ The session dispatches you after every per-repo `@repo-reviewer` has written
    `REQUEST CHANGES`; else `APPROVE`. Your own findings count as one more reviewer.
 5. Tag every finding, theirs and yours, `[<repo>/<track>]`, so each specialist's fix pass
    reads only its own.
-6. On `REQUEST CHANGES`, **load the `dispatch-weight` skill** and write one re-pass weight
-   line per specialist. The heavier of the per-repo proposals and your own classification
-   wins. This is dispatch site 4, the review re-pass. The ratchet still applies: never below
-   the tier that track last ran at.
+6. On `REQUEST CHANGES`, **load the `dispatch-weight` skill** and write one re-pass tier
+   line per specialist, in that skill's output shape (`tier:`, `cause:`, `needs-user:`). The
+   higher of the per-repo proposals and your own classification is the **proposed** tier.
+   This is dispatch site 4, the review re-pass. You never apply a step-up yourself: a re-pass
+   always asks the user first (the `dispatch-weight` no-silent-repeat rule), so every line
+   carries `needs-user: yes`.
 7. Write the consolidated `repo-reviewer.md` — the file the session reads — in the format
-   below, carrying each repo's MR/PR description as its reviewer drafted it.
+   below, carrying each repo's MR/PR description as its reviewer drafted it, and each
+   track's tier as its `Dispatched:` line recorded it.
 
 ```
 # <TICKET-ID> — review
@@ -97,8 +98,9 @@ The session dispatches you after every per-repo `@repo-reviewer` has written
 ## Findings — tagged [<repo>/<track>], with severities
 ## MR/PR descriptions (one per repo)
 ## FINAL verdict → APPROVE | REQUEST CHANGES | BLOCKED
-## Re-pass weights (REQUEST CHANGES only) — one line per specialist
-##    - <repo>/<track> specialist — weight: heavy — reviewer proposed light; contract break found here
+## Tiers each track ran at (from each handoff's Dispatched: line)
+## Re-pass tiers (REQUEST CHANGES only) — one line per specialist
+##    - <repo>/<track> specialist — tier: heavy (opus/medium) — depth: contract break found here (reviewer proposed light) — cause: agent — needs-user: yes — re-pass
 ```
 
 ## Release mode (from /confirm-deployment)

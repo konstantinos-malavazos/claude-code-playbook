@@ -10,6 +10,8 @@ written for. Every write needs explicit approval, with the exact payload shown f
 is also enforced at the tool layer by
 [`../hooks/block-mcp-writes.sh`](../hooks/block-mcp-writes.sh).
 
+**Ticket reference form:** the issue key with no `#`, as in `PROJ-123`.
+
 > **Tool names depend on which Jira MCP server you installed.** They are written below as
 > `mcp__tracker__<verb>`, which assumes you named the server key `tracker` as
 > [`../mcp/README.md`](../mcp/README.md) requires. The guardrail hooks match on that
@@ -31,7 +33,7 @@ is also enforced at the tool layer by
 | reopen | transition back to an open status |
 | edit body | `mcp__tracker__update_issue` on the description field |
 | link child to parent | set the `parent` field (or the epic link on older instances) |
-| label | `mcp__tracker__update_issue` on `labels` |
+| label | `mcp__tracker__update_issue` on `labels`. A label exists once it is used, so there is no create step |
 | claim | `mcp__tracker__assign_issue`, then read it back |
 | mark blocked | an **issue link** of type `Blocks` / `is blocked by` |
 | is this blocked? | read the issue's links, then **read the state of each blocker** |

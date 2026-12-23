@@ -141,6 +141,17 @@ drop, rewrite. When you approve it, **every ticket is created at once.** If the 
 left a *Run /cut-backlog (fresh session)* task open, the board names it, and approving the
 board closes it with the creates.
 
+The session creates nothing itself. On a private tracker your approval of the board is the
+approval of one batch of tracker writes. On a shared one you are also shown that batch exactly
+as it will post, and asked. **One `@poster` run** posts it word for word, in order: every ticket,
+every *mark blocked*, and the close of the handover task. The tickets are created in
+dependency order, and a body that needs a unit not yet created names it with a `#{key}`
+placeholder, which `@poster` fills with the id it just created, so no unit needs a second pass.
+`@poster` closes nothing without the explicit `close` item for the handover task, and never
+deletes. If the run stops part-way, only the unposted items are drafted again, with the real
+ids in place of the placeholders that already resolved. Where the poster is refused outright,
+you post the items by hand and the session reads them back.
+
 The alternative is to create them first and tidy up in the tracker. That means editing a
 dozen real issues one at a time, deleting the ones you did not want, and writing to a shared
 surface before anyone has agreed what belongs on it.

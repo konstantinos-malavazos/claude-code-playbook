@@ -11,7 +11,7 @@ description: >-               # WHEN to use it — the harness reads this to rou
   One or two sentences describing exactly when this agent should run and what it
   produces. Be specific about inputs (which handoff files it reads) and outputs.
 tools: Read, Grep, Glob, Write, Edit, Bash   # ONLY the tools this agent needs
-model: <fast-model-id> | <strong-model-id>   # pin an exact id, not an alias
+model: haiku | sonnet | opus   # a family alias; a pin is a minimum under the dispatch tier
 ---
 
 <the system prompt: the agent's role, its scope, the exact steps it follows,
@@ -28,7 +28,7 @@ cannot choose. The full set:
 | `description` | When Claude should delegate to it | ✓ all |
 | `tools` | Allowlist. **Inherits every tool if omitted** — including every MCP server | ✓ all |
 | `disallowedTools` | Denylist. Applied **first**, then `tools` resolves against the remainder | — |
-| `model` | `sonnet` / `opus` / `haiku` / `fable`, a full id, or `inherit`. **Defaults to `inherit`** | ✓ all but the two layer specialists |
+| `model` | `sonnet` / `opus` / `haiku` / `fable`, a full id, or `inherit`. **Defaults to `inherit`** | omitted by all but three agents; the dispatch row sets both dials; a pin is a minimum |
 | `permissionMode` | `default`, `acceptEdits`, `auto`, `dontAsk`, `bypassPermissions`, `plan` | — |
 | `maxTurns` | Caps agentic turns. The way to make an agent that weighs but cannot act | ✓ `pitch-judge`, `decision-steward` |
 | `skills` | Skills preloaded into its context at startup — full content, not just the description | ✓ `code-access` on every Serena agent; `<layer>-write-core` on the two layer specialists |
@@ -36,7 +36,7 @@ cannot choose. The full set:
 | `hooks` | Lifecycle hooks scoped to this agent | — |
 | `memory` | `user` / `project` / `local` — persistent cross-session memory | — |
 | `background` | Force background. **Unset already means background by default** — see below | — |
-| `effort` | `low` … `max`; overrides the session effort level | ✓ all but the two layer specialists |
+| `effort` | `low` … `max`; overrides the session effort level | omitted by all but three agents; the dispatch row sets both dials; a pin is a minimum |
 | `isolation` | `worktree` — runs in a throwaway git worktree | — |
 | `color` | Display colour in the task list | — |
 | `initialPrompt` | Only when the agent runs as the *main* session agent | — |
@@ -65,7 +65,7 @@ failure modes are all different, and not one of them is *the file is rejected*:
 | Left unfilled | What the harness does | When you find out |
 |---|---|---|
 | `tools: … <memory-read-tools>` | **strips the name at launch, silently** — exactly like a wrong `mcp__` prefix. The agent launches and runs | never, unless you ask the agent to list its own tools |
-| `model: <strong-model-id>` | **registers fine**, then dies on dispatch: *"There's an issue with the selected model (`<strong-model-id>`)"* | first dispatch |
+| `model: <a-model-placeholder>` (none ships now) | **registers fine**, then dies on dispatch: *"There's an issue with the selected model (…)"*, naming the placeholder | first dispatch |
 | `name: <layer>-specialist` | **registers and cannot be dispatched** — *"Agent type `<layer>-specialist` not found. Available agents: `<layer>-specialist`, …"*, refusing the name it is printing | first dispatch |
 
 **The first row is the dangerous one, and it is the row these templates lean on hardest.**
@@ -81,25 +81,28 @@ So **fill every placeholder before you dispatch anything** — and use
 [`../README.md`](../README.md) check 10, the one grep that catches all three rows.
 Deleting a `<memory-read-tools>` is no longer the right move for anybody: a memory
 server is required, `install.sh` gates on one, and the installer offers the tool names
-pre-filled rather than making Enter mean *remove the grant*. **The two tracker blanks are
-the ones still legitimately deleted, and neither is a question** — the installer fills or
-deletes both from the adapter you picked, because the adapter is what decides the answer:
+pre-filled rather than making Enter mean *remove the grant*. **The three tracker blanks are
+the ones still legitimately deleted, and none is a question** — the installer fills or
+deletes all three from the adapter you picked, because the adapter is what decides the answer:
 
-| Adapter | `<tracker-read-tools>` | `<tracker-shell-tools>` |
-|---|---|---|
-| GitHub (`gh`) | deleted — it registers no MCP server | `Bash` |
-| GitLab (the shape, `glab`) | deleted — same | `Bash` |
-| Jira | its MCP tool names | deleted — it needs no shell |
-| Local markdown | deleted — `Read`/`Glob` **are** the tracker | deleted — same |
+| Adapter | `<tracker-read-tools>` | `<tracker-shell-tools>` | `<tracker-write-tools>` |
+|---|---|---|---|
+| GitHub (`gh`) | deleted — it registers no MCP server | `Bash` | deleted — `gh` writes through `<tracker-shell-tools>` |
+| GitLab (the shape, `glab`) | deleted — same | `Bash` | deleted — same |
+| Jira | its MCP tool names | deleted — it needs no shell | deleted — `@poster` hands the approved text back to you |
+| Local markdown | deleted — `Read`/`Glob` **are** the tracker | deleted — same | `Edit` — the ticket files are the tracker |
 
 `<tracker-shell-tools>` exists for the agents that declare `<tracker-read-tools>` but grant
-no `Bash` of their own: `ticket-analyzer` and `project-surveyor`. On a CLI adapter they were
+no `Bash` of their own: `ticket-analyzer`, `project-surveyor` and `poster`. On a CLI adapter they were
 the ones the delete actually disabled — and `ticket-analyzer` is the first agent
-`/start-ticket` dispatches, so the whole pipeline halted on its first line. Both carry the
-two tokens side by side, and both use the tracker read/list only: `project-surveyor` lists
-open issues, and its `handoffs-only.sh` hook keeps its one `Write` inside the handoff
-folder. The other templates carrying `<tracker-read-tools>` grant `Bash` in the same line
-and never lost the route.
+`/start-ticket` dispatches, so the whole pipeline halted on its first line. All three carry
+the tokens side by side. `ticket-analyzer` and `project-surveyor` use the tracker read/list
+only: `project-surveyor` lists open issues, and its `handoffs-only.sh` hook keeps its one
+`Write` inside the handoff folder. `poster` is the one that writes: on a CLI adapter it posts
+through the shell, on local-markdown it edits the ticket files with `Edit`
+(`<tracker-write-tools>`), and on an MCP adapter it has no write tool, so it hands the
+approved text back for you to post. The other templates carrying `<tracker-read-tools>`
+grant `Bash` in the same line and never lost the route.
 
 **And every body that calls a tool set mandatory now checks it has that set, and halts if
 it does not.** This is the only defence here that does not depend on someone running a
@@ -132,56 +135,40 @@ directory name. Same placeholder, opposite consequence:
   sentence: the previous answer stopped resolving without a single file in this directory
   changing. `pitch-judge` and `decision-steward` are the worked examples. That is also why
   their prose says *gathers no evidence* rather than *has no tools*.
-- **Pin exact model ids.** The `model` field accepts an alias, a full id, or `inherit`, and
-  **defaults to `inherit`**, so leaving it off is a real choice, not an oversight, and it
-  is the right one when an agent should track whatever the session is on. These templates
-  pin instead, deliberately: a pipeline agent's cost and judgement should not swing with the
-  session's model. Use a fast/cheap model for mechanical, bounded work and a stronger model
-  for design, judgement, and cross-repo reasoning.
-  **The exception is the layer specialist, in both its forms.** `layer-specialist` and its
-  decompose-path sibling `slice-layer-specialist` omit the field unless the repo's `CLAUDE.md`
-  names one per layer, because pinning is advice to a human who knows the agent and not advice
+- **Pin by family alias, or not at all.** The `model` field accepts an alias, a full id, or
+  `inherit`, and **defaults to `inherit`**. These templates leave it off, except
+  `ticket-analyzer`, `repo-gatherer` and `serena-lookup`, which pin `haiku`. A pipeline
+  agent's cost and judgement still do not swing with the session's model, because **every
+  dispatch sets `model` and `effort` itself**, from the tier's row of the ladder in
+  [`../skills/dispatch-weight`](../skills/dispatch-weight/SKILL.md) — a dispatch-time value
+  overrides the frontmatter. A pin that stays is a **minimum**: a tier can raise the agent
+  above it, never below. Write a pin as a family alias (`haiku`, `sonnet`, `opus`), which
+  resolves to the newest version; never a full id.
+  **The layer specialists, in both forms,** pin nothing unless the repo's `CLAUDE.md` names
+  a minimum per layer, because pinning is advice to a human who knows the agent and not advice
   a generator can follow. The slice variant inherits the argument along with everything else it
   does not override. Why, in full:
   [`../../docs/shared/11-adapting-to-your-stack.md`](../../docs/shared/11-adapting-to-your-stack.md).
 - **`effort` is the second dial, and it is not the same dial as `model`.** `model` decides
   which mind runs the agent; `effort` decides how hard that mind works before it answers.
-  Because it **overrides the session level**, an agent that must not answer cheaply says so
-  itself instead of depending on whoever started the session. **Every agent here states one, with the
-  two noted exceptions, and that is the point** — an unstated effort is not a neutral choice, it is the session's
-  choice applied to a job the session knows nothing about.
+  **Effort comes from the dispatch row**, together with the model: every dispatch sets both,
+  so an unstated effort never falls back to the session's choice. Frontmatter `effort` exists
+  only on the three `haiku`-pinned agents, as `high` — `haiku` never runs below `high`.
 
   The test is **what happens to the answer**. Where the output is a judgement somebody acts on
   without re-deriving it — a plan, a verdict, a review, a diagnosis, a build/kill call — the
   cost of thinking too little is paid by everyone downstream, and nothing in the output reveals
   it: a thin verdict and a thorough one arrive in the same shape.
 
-  **Every judging agent runs `high`, and none runs `xhigh`.** The `/start-ticket` spine —
-  `context-gatherer`, `planner`, `repo-reviewer`, `release-reviewer` — is checked by a later
-  stage: the planner makes pinpoint Serena reads wherever a design decision depends on exact
-  current code, the plan meets a human at the grilling gate, and the per-repo verdicts are
-  reconciled by the judge before a human opens the PR. The agents whose answer is the last
-  word — `map-reviewer` closing a map, `pitch-judge` killing an idea, `decision-steward`
-  answering unattended, and `aligner`, `fixer-planner` and `test-planner` — run `high` too.
-  No shipped agent states `xhigh`; raise one yourself where you see its answers come back
-  thin.
+  **No agent pins `xhigh`.** The `critical` tier reaches it per dispatch, and a `critical`
+  dispatch always asks the user first. Each pipeline role has a starting tier, listed once in
+  `dispatch-weight`; a plan or the user can move it.
 
-  Where the work is bounded but one call inside it still needs judgement, `high` — `tester`
-  executes an approved plan, but deciding FAIL versus INCONCLUSIVE is not mechanical.
-  `ticket-analyzer` runs `high` on its fast model, because the fast tier at a higher effort
-  costs less than escalating it to the strong one.
-
-  **The session default is set per model, by the installer.** It merges a `modelSettings`
-  entry into `~/.claude/settings.json` for the two model ids you recorded — `medium` on the
-  strong one, `high` on the fast one — and never overwrites an entry you already have. An
-  agent's own `effort` still overrides it. Shape, versions and the merge rule:
-  [`../mcp/README.md`](../mcp/README.md).
-
-  **The two layer specialists are the exception, for the same reason they pin no `model`.** One
-  layer is mechanical and the next is design-heavy, and which is which is a fact about your
-  chain that a template cannot know. State it per layer once you do —
-  `slice-layer-specialist` inherits the argument from its base, because slice mode changes
-  where an agent works and not how hard its layer has to think.
+  **The layer specialists are unpinned, so the tier supplies both dials.** One layer is
+  mechanical and the next is design-heavy, and which is which is a fact about your chain that
+  a template cannot know. Where you know, state a minimum per layer — a pin is a minimum —
+  and `slice-layer-specialist` inherits it from its base, because slice mode changes where an
+  agent works and not how hard its layer has to think.
 - **An agent that dispatches another agent needs `Agent` in its `tools` list.** Nesting is
   on by default (three layers below the main conversation), but an explicit allowlist still
   wins: leave `Agent` out and the dispatch simply cannot happen. No agent shipped here
@@ -193,12 +180,15 @@ directory name. Same placeholder, opposite consequence:
 - **State what the agent must NOT do.** "Comments only, never edits code." "Design only,
   never writes to memory." These negative constraints are as important as the positive
   steps.
-- **Replace `<memory-read-tools>` / `<memory-write-tools>` / `<tracker-read-tools>`** with
+- **Replace `<memory-read-tools>` / `<memory-write-tools>` / `<tracker-read-tools>` / `<tracker-write-tools>`** with
   your actual MCP tool names. Left in place they are stripped at launch without a word —
   see above. **Serena is not a placeholder**, see below.
   - **`<tracker-shell-tools>` is not MCP tool names.** It is the shell an agent needs when
     the tracker adapter is a CLI, and its only two answers are `Bash` and deleted — see the
     adapter table above.
+  - **`<tracker-write-tools>` is not MCP tool names either.** It is what `poster` writes
+    with: `Edit` on local-markdown, deleted on every other adapter — see the adapter table
+    above.
   - **For Forgetful the answer is the wrapper trio**, and it is the same answer for read
     and for write: `mcp__forgetful__execute_forgetful_tool`,
     `mcp__forgetful__discover_forgetful_tools`, `mcp__forgetful__how_to_use_forgetful_tool`.
@@ -213,14 +203,12 @@ directory name. Same placeholder, opposite consequence:
     `mcp__forgetful__*`) grants every tool it exposes. Verified against the Claude Code
     subagent docs at **v2.1.251**; the docs do not say which version introduced it, so the
     explicit names remain the safer default.
-- **Memory writes have one rule: an agent may write only what its own run settled.** Durable
-  knowledge normally reaches memory through a command with a human APPROVE step, because a
-  conclusion drawn in conversation deserves a second reader. The exception is the case where
-  that second reader has nothing left to judge: `tester` executed the recipe, so it already
-  knows whether the recipe was right, and `test-planner` banks what it traced as *provisional*
-  precisely because it has not run. That is why `<memory-write-tools>` appears on those two
-  files and nowhere else. Widening it is a decision, not a copy-paste — say what the agent
-  executed that makes its write self-evident.
+- **Memory writes have one holder.** Durable knowledge reaches memory through a command with
+  a human APPROVE step, because a conclusion drawn in conversation deserves a second reader.
+  `memory-writer` is the only holder of `<memory-write-tools>`: it writes only text you
+  approved word for word, so your approval is the second reader. That is why the token
+  appears on that one file and nowhere else. Widening it is a decision, not a copy-paste —
+  say what makes the write self-evident without your approval.
 - **The read/write split is a charter, and against some servers that is all it is.**
   Forgetful has no per-operation tools: reads and writes both dispatch through
   `execute_forgetful_tool`, so an agent granted memory *read* is thereby granted memory
@@ -230,9 +218,9 @@ directory name. Same placeholder, opposite consequence:
   a split the recommended server cannot honour. If you run a memory server that *does*
   expose separate read and write tools, fill the two placeholders differently and the
   grant enforces the split for real.
-- **The write's *discipline* lives in a skill; the write's *permission* cannot.** Both agents
-  load [`memory-schema`](../skills/memory-schema/SKILL.md) before writing, so call shape, caps
-  and tagging are stated once and these files cannot drift from them. But a skill preloads
+- **The write's *discipline* lives in a skill; the write's *permission* cannot.** `memory-writer`
+  loads [`memory-schema`](../skills/memory-schema/SKILL.md) before writing, so call shape, caps
+  and tagging are stated once and the agent cannot drift from them. But a skill preloads
   **content, not capability** — the `skills` field in the table above adds instructions, never
   tools. An agent with the skill and without `<memory-write-tools>` reads the correct call
   shape and then silently cannot make the call, which is the same quiet failure as any other
@@ -254,7 +242,8 @@ directory name. Same placeholder, opposite consequence:
      in this directory to be preferred over it. For implementation work with no specialist,
      answer 3 is the fallback dispatch in
      [`../skills/dispatch-weight`](../skills/dispatch-weight/SKILL.md): the role line plus the
-     `tdd` skill.
+     `tdd` skill, and like every dispatch it carries its tier, the model and effort of that
+     tier's row, and the `Dispatched:` line.
 - **A call you expect to run long carries an explicit timeout and, in the same breath, what
   you expect *this call* to take.** Both together — a timeout with no expectation gives you
   nothing to judge the wait against, and an expectation with no timeout is a wish. **The duty
@@ -301,6 +290,17 @@ directory name. Same placeholder, opposite consequence:
   Report-and-stop is also literal about the process — on Windows, do not kill the slow run:
   [`../hooks/README.md#do-not-kill-a-slow-run-on-windows`](../hooks/README.md#do-not-kill-a-slow-run-on-windows).
 
+### Dispatch tier
+
+Every dispatch of every agent here carries a **tier** from the six-row ladder in
+[`../skills/dispatch-weight`](../skills/dispatch-weight/SKILL.md), and sets `model` and
+`effort` from that one row. An agent's own pin is a minimum under it, never a ceiling. A
+subagent cannot ask the user anything, so where a tier needs approval — `deep`, `critical`,
+a repeat, or anything above the tier approved at the plan gate — the agent writes a
+`needs-user:` field in its handoff and the orchestrating session asks. An agent that edits
+code, tests or runs a plan copies the prompt's `Dispatched:` line as its handoff's first
+line, so the tier that actually ran is on record.
+
 ## Serena is mandatory, not preferred
 
 The shared protocol — the reading rules, the three escapes, the tool-list check with its
@@ -346,24 +346,27 @@ carries `mcp__serena__activate_project` for this.
 | File | Role | solo | team |
 |---|---|---|---|
 | `ticket-analyzer.md` | tracker → structured brief (read-only) | ✓ | ✓ |
-| `context-gatherer.md` | heavy memory + Serena sweep in a throwaway context; on a multi-repo ticket, stitch mode joins the per-repo briefs | ✓ | ✓ |
+| `context-gatherer.md` | large memory + Serena sweep in a throwaway context; on a multi-repo ticket, stitch mode joins the per-repo briefs | ✓ | ✓ |
 | `repo-gatherer.md` | **multi-repo tickets only** — one repo's sweep plus its `## Outbound edges`, one per repo in parallel (read-only) | | ✓ |
 | `planner.md` | design + track allocation + branch (no memory writes, no code) | ✓ | ✓ |
 | `layer-specialist.md` | **generated once per layer of your chain** by `/adapt-to-stack`, into that repo's own `.claude/agents/` — the implementer (Serena-only edits) | ✓ | ✓ |
 | `slice-layer-specialist.md` | **decompose path only** — the slice-mode variant of the above, **generated once per layer** by the same flow; overrides five things and inherits the rest | ✓ | ✓ |
-| `aligner.md` | **decompose path only** — cross-slice drift gate before any merge; ALIGNED or DRIFT FOUND (comments only) | ✓ | ✓ |
+| `aligner.md` | cross-slice drift gate before any merge on the decompose path, and in chain mode the layer check before review on a one-slice ticket with two or more layers; ALIGNED or DRIFT FOUND (comments only) | ✓ | ✓ |
 | `integrator.md` | **decompose path only** — collapses each repo's slice branches to one commit; stops on a real conflict | ✓ | ✓ |
 | `integration-tester.md` | **decompose path only** — tests the combined behaviour no single slice proves; routes defects, never patches | ✓ | ✓ |
 | `repo-reviewer.md` | per-repo review, one per touched repo in parallel (comments only) | ✓ | ✓ |
 | `release-reviewer.md` | cross-repo judge: blast radius, reconciled FINAL verdict (comments only) | ✓ | ✓ |
 | `fixer-planner.md` | QA bounce-back → root cause + fix plan; stops rather than guessing a cause | ✓ | ✓ |
-| `test-planner.md` | criteria → an approved staging test plan; owns the produce-recipe loop (plans and banks, never runs) | ✓ | ✓ |
+| `test-planner.md` | criteria → an approved staging test plan; owns the produce-recipe loop (plans and drafts, never runs) | ✓ | ✓ |
 | `tester.md` | runs the approved plan — calls the produce driver, reconciles, verdicts, confirms or corrects the recipe | ✓ | ✓ |
 | `serena-lookup.md` | answers ONE code question through Serena — where is X, who calls Y — in 1-3 sentences and at most 15 `file:line` sites; an optional offload for long lookups (read-only) | ✓ | ✓ |
 | `pitch-judge.md` | anonymised case file → an independent build/kill/park verdict (**gathers no evidence**) — for `/pitch` and `/adopt` | ✓ | |
 | `project-surveyor.md` | **`/adopt` only** — a cold survey of a whole existing project → one survey brief: stack, layer chain, commands, how finished, failing seam checks, open issues (read-only; never recommends a verdict) | ✓ | |
 | `map-reviewer.md` | final judge of a charted map, once, at close — Destination reached? criteria met? (comments only) | | ✓ |
 | `decision-steward.md` | one grilling question on an unattended walk → an answer **plus a basis** (**gathers no evidence**) | ✓ | |
+| `git-operator.md` | runs an exact list of git commands it is handed; pushes only where the allowlist and hook allow; never forces, resets or stashes | ✓ | ✓ |
+| `memory-writer.md` | writes approved memory entries word for word through `memory-schema`; with no memory server it skips and says so | ✓ | ✓ |
+| `poster.md` | posts an approved batch of tracker writes word for word; on a shared tracker it refuses a batch with no approval line | ✓ | ✓ |
 
 The **solo** / **team** columns say which entrance needs each template. The ones that claim
 a single column are dead weight without the flow that dispatches them: `pitch-judge` by the

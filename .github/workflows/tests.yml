@@ -102,7 +102,7 @@ jobs:
   # apostrophe bug lived: it needed a Windows python to be handed a /c/... path.
   #
   # Run end to end on one runner, Windows takes longer than any one job should, so it
-  # is split into jobs that run side by side: `hooks`, `suites` (wiring, docs and both
+  # is split into jobs that run side by side: `hooks`, `wiring`, `suites` (docs and both
   # install.ps1 runs), and one job per installer chunk in README.md "Running the
   # installer suite". The plan job reads those chunks, and refuses a list that leaves a
   # section out, names one twice, or splits a group the README says must share a chunk.
@@ -134,6 +134,7 @@ jobs:
         chunk: ${{ fromJSON(needs.plan.outputs.chunks) }}
         include:
           - chunk: hooks
+          - chunk: wiring
           - chunk: suites
 
     steps:
@@ -177,7 +178,7 @@ jobs:
       # runner.temp is a Windows path and a bash suite would read its backslashes
       # as escapes, so it is converted here rather than interpolated as-is.
       - name: Wiring scrub (tests/test-wiring.sh)
-        if: matrix.chunk == 'suites'
+        if: matrix.chunk == 'wiring'
         shell: bash
         run: PLAYBOOK_TEST_DIR="$(cygpath -u "$RUNNER_TEMP")/playbook-wiring" bash tests/test-wiring.sh
 

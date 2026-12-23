@@ -123,6 +123,10 @@ legitimate, but it must be *managed*, not forgotten:
   sensible default and move on. Expensive → placeholder, and build no dependents on it.
 - **Unblock** — plan around it so independent work proceeds.
 - **Record it** — write the open question into `open-questions.md` in the ticket's handoff
+  folder, numbered `Q1`, `Q2` and on, each keeping the number it had in the planner's list
+  (the order deferred where there is no list), a number never reused. Every
+  placeholder left for it in the code carries `<TICKET-ID> Q<n>`, which is how
+  `/resume-ticket` finds it in the branch when the file is stale. The file lives in the handoff
   folder (`<workspace>/.claude/handoffs/<TICKET-ID>/`), so
   [`/resume-ticket`](../../commands/resume-ticket.md) picks it up when the answer lands.
 

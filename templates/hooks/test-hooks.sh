@@ -1826,8 +1826,10 @@ echo "serena-leftover-notice.sh — a SessionStart notice: it names what is left
 NT="$SCRATCH/notice"
 NT_HOOK=serena-leftover-notice.sh
 NT_PAYLOAD='{"hook_event_name":"SessionStart","source":"startup"}'
-# An exited process, so its pid is not running. Bytes, so no CR rides along on Windows.
-NT_DEAD="$("$PY" -c 'import os, sys; sys.stdout.buffer.write(str(os.getpid()).encode())')"
+# A pid no process can hold: above every OS's ceiling, and it still fits a signed 32-bit
+# pid. Never the pid of a process that has exited: Windows hands those out again within
+# seconds on a busy machine, and a "stale" case then sees a running one.
+NT_DEAD=2147483644
 NT_MANY=40
 nt_tree() { # <dir> <lib|nolib|cutlib> <kit|nokit|badkit> — a .claude with no serena-state yet
     mkdir -p "$1/hooks" || return 1

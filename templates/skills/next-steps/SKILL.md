@@ -52,8 +52,10 @@ looking for it.
 
 **Commit lines are per-stage, never uniform.** One stage commits itself when green and
 commits nothing when red; another ends in *never commit, never push*; a fix **amends**, so
-there is no new commit to look for. Read the stage's own rule and say that one. A blanket
-*commit your work* is wrong more often than it is right.
+there is no new commit to look for. The exception is a QA fix or a later chart `make` ticket
+on an already pushed branch, which adds a new commit; a merged branch gets a new branch. Read
+the stage's own rule and say that one. A blanket *commit your work* is wrong more often than
+it is right.
 
 **Never say merge, and never say push to trunk.** That is a guardrail everywhere else in
 this pipeline, and this block must not quietly reintroduce it.
@@ -100,7 +102,7 @@ A verdict with nothing to run:
 
 ```
 **Landed** — killed, by the no-trigger rule. Recorded in the ideas file with its reason and today's date.
-**Yours now** — nothing to commit and nothing to run.
+**Yours now** — nothing to run. The ideas file is in git, so its new entry is yours to commit.
 **Next command** — none. A kill is a recorded no, not a deletion: the entry is there to disagree with in a year.
 **This session or a fresh one** — this one is over.
 ```

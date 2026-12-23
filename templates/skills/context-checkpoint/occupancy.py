@@ -6,10 +6,11 @@
 
 Prints exactly one line:
 
-  occupancy=<int> pct=<n.n> limit=<int> threshold=<int> verdict=continue|recommend-handoff
+  occupancy=<int> pct=<n.n> limit=<int> threshold=<int> verdict=continue|recommend-handoff|unmeasured
 
-Any failure prints verdict=continue and exits 0: a missed checkpoint, never a blocked flow.
-Stdlib only.
+The transcript is this session's by id (env CLAUDE_CODE_SESSION_ID), or without it by the
+<slug>/<session-id> above --scratchpad. Any failure to measure prints verdict=unmeasured and
+exits 0: a missed checkpoint, never a blocked flow. Stdlib only.
 """
 import json
 import os
@@ -22,6 +23,7 @@ THRESHOLD_FRACTION = 0.30
 DEFAULT_WINDOW = 1000000
 WINDOW_ENV = "PLAYBOOK_CONTEXT_WINDOW"
 LOG_DIR_ENV = "WORKSPACE_HANDOFFS_ROOT"
+SESSION_ENV = "CLAUDE_CODE_SESSION_ID"
 LOG_NAME = "context-checkpoint.log"
 FLAGS = ("--scratchpad", "--window", "--gate", "--ticket", "--log-dir", "--projects-dir")
 
@@ -56,6 +58,16 @@ def session_of(scratchpad):
         if name in (".", "..") or ":" in name:
             raise CheckFailed("scratchpad path %r does not name a session" % scratchpad)
     return slug, sid
+
+
+def transcript_of(projects, sid):
+    """The one <projects>/<dir>/<sid>.jsonl. None or several: which one is this session's
+    is unknown."""
+    paths = [os.path.join(projects, d, sid + ".jsonl") for d in os.listdir(projects)]
+    found = [p for p in paths if os.path.isfile(p)]
+    if len(found) != 1:
+        raise CheckFailed("%d transcripts for session %s under %s" % (len(found), sid, projects))
+    return found[0]
 
 
 def window_of(flag_value):
@@ -110,36 +122,38 @@ def clean(value):
 
 
 def write_log(log_dir, row):
+    os.makedirs(log_dir, exist_ok=True)
     with open(os.path.join(log_dir, LOG_NAME), "ab") as fh:
         fh.write(("\t".join(clean(v) for v in row) + "\n").encode("utf-8"))
 
 
 def main(argv):
     r = {"sid": "", "ticket": "", "gate": "", "occupancy": 0, "limit": 0, "threshold": 0}
-    verdict, error = "continue", ""
+    verdict, error = "unmeasured", ""
     log_dir = os.environ.get(LOG_DIR_ENV) or os.path.join(os.getcwd(), ".claude", "handoffs")
     try:
         args = parse_args(argv)
         r["ticket"], r["gate"] = args.get("ticket", ""), args.get("gate", "")
         log_dir = args.get("log-dir") or log_dir
-        slug, r["sid"] = session_of(args["scratchpad"])
+        slug, r["sid"] = "", os.environ.get(SESSION_ENV, "")
+        if not r["sid"]:
+            slug, r["sid"] = session_of(args["scratchpad"])
         r["limit"] = window_of(args.get("window"))
         r["threshold"] = int(r["limit"] * THRESHOLD_FRACTION)
         projects = args.get("projects-dir") or os.path.join(
             os.environ.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude"),
             "projects")
-        r["occupancy"] = last_usage(os.path.join(projects, slug, r["sid"] + ".jsonl"))
-        if r["occupancy"] >= r["threshold"]:
-            verdict = "recommend-handoff"
+        r["occupancy"] = last_usage(os.path.join(projects, slug, r["sid"] + ".jsonl") if slug
+                                    else transcript_of(projects, r["sid"]))
+        verdict = "recommend-handoff" if r["occupancy"] >= r["threshold"] else "continue"
     except Exception as exc:  # fail open: any failure is a missed checkpoint
-        verdict, error = "continue", str(exc) or type(exc).__name__
+        error = str(exc) or type(exc).__name__
     pct = "%.1f" % (100.0 * r["occupancy"] / r["limit"]) if r["limit"] else "0.0"
     row = [time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), r["sid"], r["ticket"],
            r["gate"], r["occupancy"], pct, r["limit"], r["threshold"], verdict, error]
     try:
         write_log(log_dir, row)
-    except Exception as exc:
-        verdict = "continue"
+    except Exception as exc:  # the measurement stands; only its row is lost
         error = error or ("cannot write the log in %s: %s" % (log_dir, exc))
     line = "occupancy=%d pct=%s limit=%d threshold=%d verdict=%s\n" % (
         r["occupancy"], pct, r["limit"], r["threshold"], verdict)
@@ -159,7 +173,7 @@ if __name__ == "__main__":
     except Exception:
         try:
             sys.stdout.buffer.write(
-                b"occupancy=0 pct=0.0 limit=0 threshold=0 verdict=continue\n")
+                b"occupancy=0 pct=0.0 limit=0 threshold=0 verdict=unmeasured\n")
         except Exception:
             pass
         code = 0

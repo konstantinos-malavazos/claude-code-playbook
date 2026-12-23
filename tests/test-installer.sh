@@ -258,7 +258,7 @@ mkdir -p "$SANDBOX" "$LOGS"
 # The happy-path keystrokes for a fresh interactive install:
 #   banner · discover · menu:5 · tracker:4(local-markdown) · back · i
 #   serena route(default) · serena pause
-#   strong · fast · memory-READ · memory-WRITE · placeholder pause
+#   memory-READ · memory-WRITE · placeholder pause
 #   hooks-warning pause · "Write these?" y
 #   <workspace> · tracker pause
 #
@@ -266,7 +266,47 @@ mkdir -p "$SANDBOX" "$LOGS"
 # the suggested tool names - it used to delete the grant. Every array below that
 # drives a completed install carries them; leaving them out does not "skip" the
 # prompts, it feeds the following answer into them and shifts everything after.
-FULL=( '' '' '5' '4' '' 'i' '' '' '' '' '' '' '' '' 'y' "$SANDBOX/ws" '' )
+# The installer asks no model question any more, so no array answers one: an extra
+# Enter there would land on the next prompt and shift everything after it the same way.
+FULL=( '' '' '5' '4' '' 'i' '' '' '' '' '' '' 'y' "$SANDBOX/ws" '' )
+
+# #233 · <tracker-write-tools>, the grant @poster posts with. tw_recorded prints how
+# the manifest recorded it: value=<names> | deleted | unset. tw_poster_tools TAG prints
+# the poster template's tools: line after the recorded answers are applied with the
+# same apply-placeholders call install.sh makes on installed files — no preset pulls
+# @poster in yet, so this is the file it would get.
+tw_recorded() {
+  "$PY" - "$CH/.playbook-install.json" <<'PYTW'
+import json, sys
+try:
+    ph = (json.load(open(sys.argv[1], encoding="utf-8")).get("config") or {}).get("placeholders") or {}
+except Exception:
+    ph = {}
+tok = "<tracker-write-tools>"
+if tok in (ph.get("values") or {}):
+    s = "value=" + ph["values"][tok]
+elif tok in (ph.get("delete") or []):
+    s = "deleted"
+else:
+    s = "unset"
+sys.stdout.buffer.write(s.encode("utf-8"))
+PYTW
+}
+tw_poster_tools() {
+  local d="$LOGS/tw-$1"
+  rm -rf "$d" && mkdir -p "$d" && cp "$REPO/templates/agents/poster.md" "$d/poster.md" &&
+  "$PY" - "$CH/.playbook-install.json" "$d/spec.json" "$d/poster.md" <<'PYTWS' &&
+import json, sys
+ph = (json.load(open(sys.argv[1], encoding="utf-8")).get("config") or {}).get("placeholders") or {}
+json.dump({"paths": [sys.argv[3]], "values": ph.get("values") or {},
+           "delete": ph.get("delete") or []}, open(sys.argv[2], "w"), indent=2)
+PYTWS
+  "$PY" "$REPO/install-lib.py" apply-placeholders "$d/spec.json" > /dev/null &&
+  sed -n '/^tools:/p' "$d/poster.md" | tr -d '\r'
+}
+# S7c-i · T-TW: since H1 a flow names @poster, so an install now carries it. This
+# reads the INSTALLED file's tools: line — the one a dispatch actually gets.
+tw_installed_tools() { sed -n '/^tools:/p' "$CH/agents/poster.md" 2>/dev/null | tr -d '\r'; }
 
 WANT="$*"
 want() { [ -z "$WANT" ] && return 0; case " $WANT " in *" $1 "*) return 0;; esac; return 1; }
@@ -436,7 +476,7 @@ yn "$([ "$(n_files)" = "0" ] && echo 0 || echo 1)" "nothing written"
 
 banner "4b · the explicit 'later' escape"
 fresh_env t4b; with_servers
-keys t4b '' '' 'i' 'later' '' '' '' '' '' '' '' '' 'y' ''
+keys t4b '' '' 'i' 'later' '' '' '' '' '' '' 'y' ''
 run install t4b
 inlog t4b "which tool names" "'later' lets the install proceed"
 inlog t4b "no tracker selected" "tracker stage still warns"
@@ -447,7 +487,7 @@ fi
 if want 5; then
 banner "5 · confirm stage — answering no"
 fresh_env t5; with_servers
-keys t5 '' '' '5' '4' '' 'i' '' '' '' '' '' '' '' '' 'n'
+keys t5 '' '' '5' '4' '' 'i' '' '' '' '' '' '' 'n'
 run install t5
 yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "exits 0"
 inlog t5 "Nothing was written" "says nothing was written"
@@ -464,7 +504,7 @@ fi
 if want 6 || want 7 || want 9 || want 10; then
 banner "6 · confirm stage — answering yes (full install)"
 fresh_env t6; with_servers
-keys t6 '' '' 'r' '5' '4' '' 'i' '' '' '' '' '' '' '' '' 'y' "$SANDBOX/ws" ''
+keys t6 '' '' 'r' '5' '4' '' 'i' '' '' '' '' '' '' 'y' "$SANDBOX/ws" ''
 run install t6
 yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "exits 0"
 for f in commands/start-ticket.md agents/ticket-analyzer.md hooks/block-dangerous-git.sh \
@@ -485,6 +525,24 @@ inlog t6 "github.com/you/weekend-project    yes    yes" "closing summary repeats
 # agent(s)" on a correct install. local-markdown reads files off the disk, so the
 # deleted tracker token was never a lost grant.
 inlog t6 "every installed agent carries the tools its template declared"          "check 1b is GREEN on a clean local-markdown install"
+# #233: on local-markdown a tracker write is a file edit, so @poster gets Edit.
+T6TW="$(tw_recorded)"
+yn "$([ "$T6TW" = "value=Edit" ] && echo 0 || echo 1)" \
+   "TW local-markdown records <tracker-write-tools> as Edit ($T6TW)"
+T6PT="$(tw_poster_tools t6)"
+printf '    (%s)\n' "$T6PT"
+case "$T6PT" in
+  *"<tracker-"*) fail "TW local-markdown: the poster's tools: line keeps no tracker placeholder" ;;
+  *)             pass "TW local-markdown: the poster's tools: line keeps no tracker placeholder" ;;
+esac
+case "$T6PT" in
+  *", Edit"*) pass "TW local-markdown: the poster's tools: line names Edit" ;;
+  *)          fail "TW local-markdown: the poster's tools: line names Edit ($T6PT)" ;;
+esac
+# T-TW: the installed @poster itself — no shell, no read server, the file edit.
+T6IT="$(tw_installed_tools)"
+yn "$([ "$T6IT" = "tools: Read, Write, Edit" ] && echo 0 || echo 1)" \
+   "T-TW local-markdown: the INSTALLED poster reads exactly 'tools: Read, Write, Edit' ($T6IT)"
 fi
 
 if want 7; then
@@ -559,7 +617,7 @@ mkdir -p "$CH/commands"
 cp "$REPO/templates/commands/end-of-day.md" "$CH/commands/end-of-day.md"
 BYHAND=$("$PY" -c "import hashlib,sys;print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "$CH/commands/end-of-day.md")
 # adopt_screen inserts: confirm(y) + pause, between the hooks pause and "Write these?"
-keys t8 '' '' '5' '4' '' 'i' '' '' '' '' '' '' '' '' 'y' '' 'y' "$SANDBOX/ws" ''
+keys t8 '' '' '5' '4' '' 'i' '' '' '' '' '' '' 'y' '' 'y' "$SANDBOX/ws" ''
 run install t8
 inlog t8 "Files already here that this script did not install" "offers adoption"
 inlog t8 "command:end-of-day" "names the foreign unit"
@@ -582,7 +640,7 @@ banner "8b · adoption REFUSED leaves it foreign"
 fresh_env t8b; with_servers
 mkdir -p "$CH/commands"
 cp "$REPO/templates/commands/end-of-day.md" "$CH/commands/end-of-day.md"
-keys t8b '' '' '5' '4' '' 'i' '' '' '' '' '' '' '' '' 'n' '' 'y' "$SANDBOX/ws" ''
+keys t8b '' '' '5' '4' '' 'i' '' '' '' '' '' '' 'n' '' 'y' "$SANDBOX/ws" ''
 run install t8b
 "$PY" - "$CH/.playbook-install.json" <<'PY'
 import json,sys
@@ -885,8 +943,8 @@ banner "M2e · a non-Forgetful memory server installed as a PLUGIN"
 fresh_env m2e; with_serena
 with_plugin mem0-mcp
 M2E_KEYS=("${FULL[@]}")
-M2E_KEYS[10]='mcp__mem0__search_memory'
-M2E_KEYS[11]='mcp__mem0__add_memory'
+M2E_KEYS[8]='mcp__mem0__search_memory'
+M2E_KEYS[9]='mcp__mem0__add_memory'
 keys m2e "${M2E_KEYS[@]}"; run install m2e
 notinlog m2e "No memory server is set up" "gate does not fire"
 inlog m2e "found a memory server (mem0)" "names the server it found"
@@ -978,7 +1036,7 @@ banner "M3 · Enter FILLS the memory tools — it does not delete them"
 # installer can place, not just the handful in the default selection: every template
 # that declares the tools, less the per-repo generated ones in NEVER_INSTALL.
 fresh_env m3; with_servers
-keys m3 '' '' 'e' '5' '4' '' 'i' '' '' '' '' '' '' '' '' 'y' "$SANDBOX/ws" ''
+keys m3 '' '' 'e' '5' '4' '' 'i' '' '' '' '' '' '' 'y' "$SANDBOX/ws" ''
 run install m3
 yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "exits 0"
 M3_NEVER="$(never_install_agents | tr '\n' ' ')"
@@ -999,11 +1057,12 @@ yn "$([ "$M3_WANT" -gt 0 ] && [ -z "$M3_ABSENT" ] && echo 0 || echo 1)" \
 yn "$([ -z "$M3_MISSING" ] && echo 0 || echo 1)" "every one of them carries the tools (missing:${M3_MISSING:- none})"
 notinlog m3 "take the blank out instead" "the old delete-by-default prompt is gone"
 # Only the tools: line. A `<memory-read-tools>` in a BODY is prose that is meant to
-# survive. apply_placeholders rewrites name:/model:/tools: lines and, since #135,
-# the two token names in BODY_FILL_TOKENS (<strong-model-id>, <fast-model-id>)
-# anywhere in the file — nothing else. The memory tokens are NOT in that allow-list,
-# so this assertion is the standing proof that the #135 narrowing did not leak: a
-# body <memory-read-tools> still survives, and a tools: one still gets filled.
+# survive. apply_placeholders rewrites name:/model:/tools: lines and the two
+# retired token names in RETIRED_MODEL_TOKENS anywhere in the file, which only an
+# older install's recorded answers still fill — nothing else. The memory tokens
+# are NOT in that allow-list, so this assertion is the standing proof that the
+# #135 narrowing did not leak: a body <memory-read-tools> still survives, and a
+# tools: one still gets filled.
 if grep -rqE '^tools:.*<memory-(read|write)-tools>' "$CH/agents" 2>/dev/null; then
   fail "no memory placeholder left unfilled in any tools: line"
 else
@@ -1020,8 +1079,8 @@ fi
 if want M4 || want M6; then
 banner "M4 · a deliberate delete is still possible, and is REPORTED"
 fresh_env m4; with_servers
-#        banner discover  5    4   back  i  route pause strong fast  READ  ok WRITE ok  pause hooks  y   ws   pause
-keys m4     ''    ''     '5'  '4'  ''  'i'  ''    ''    ''    ''    '-'  'y'  '-' 'y'   ''    ''   'y' "$SANDBOX/ws" ''
+#        banner discover  5    4   back  i  route pause  READ  ok WRITE ok  pause hooks  y   ws   pause
+keys m4     ''    ''     '5'  '4'  ''  'i'  ''    ''    '-'  'y'  '-' 'y'   ''    ''   'y' "$SANDBOX/ws" ''
 run install m4
 yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "exits 0 (rc=$RC)"
 inlog m4 "Removing that grant means" "says what it costs BEFORE accepting"
@@ -1044,7 +1103,7 @@ fi
 if want M5; then
 banner "M5 · the Forgetful memory-schema is the one that loads"
 fresh_env m5; with_servers
-keys m5 '' '' 'e' '5' '4' '' 'i' '' '' '' '' '' '' '' '' 'y' "$SANDBOX/ws" ''
+keys m5 '' '' 'e' '5' '4' '' 'i' '' '' '' '' '' '' 'y' "$SANDBOX/ws" ''
 run install m5
 M5SK="$CH/skills/memory-schema/SKILL.md"
 yn "$([ -f "$M5SK" ] && echo 0 || echo 1)" "memory-schema/SKILL.md is installed"
@@ -1058,13 +1117,12 @@ inlog m5 "loaded the Forgetful variant" "the installer says it did the swap"
 fi
 
 # ---------------------------------------------------------------- P1
-# Catches: issue #135, two stacked faults. (1) the two model-id placeholders
-# shipped UPPERCASE — this repo's reserved namespace for prose the installer
-# must never fill. (2) even lowercased, apply_placeholders only ever
-# substitutes into the three frontmatter blocking keys (name/model/tools), so
-# a prose BODY token had no path to be filled at all. start-ticket.md already
+# Catches: the installer still asking for, recording or filling a model id. The two
+# model-id blanks (<fast-model-id>, <strong-model-id>) are retired: no template
+# carries them, a dispatch takes its model from the dispatch-weight ladder, and an
+# older install's leftover blank is what verify check 1c exists to find.
 if want P1; then
-banner "P1 · the two model-id tokens are FILLED in command bodies, never left blank"
+banner "P1 · the installer asks no model question and leaves no model-id blank"
 fresh_env p1; with_servers
 keys p1 "${FULL[@]}"; run install p1
 yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "exits 0 (rc=$RC)"
@@ -1072,153 +1130,133 @@ yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "exits 0 (rc=$RC)"
 # P1a — whole-file, not anchored to any key: neither lowercase token may
 # survive in any installed .md once the install has run. Mirrors verify check 1c
 # exactly, INCLUDING its --include='*.md'. That is not a loosening: the fill path
-# only ever opens .md, and .playbook-install.json legitimately RECORDS both token
-# names as the keys of the answers an update replays, so an unrestricted grep is
-# red on a perfectly healthy install and asserts nothing.
+# only ever opens .md, and an older .playbook-install.json legitimately RECORDS both
+# token names as answer keys, so an unrestricted grep would assert nothing.
 if grep -rlE --include='*.md' '<(fast|strong)-model-id>' "$CH" >/dev/null 2>&1; then
   fail "P1a: <fast-model-id> / <strong-model-id> appear nowhere in an installed .md"
 else
   pass "P1a: <fast-model-id> / <strong-model-id> appear nowhere in an installed .md"
 fi
 
-# P1b — read the RECORDED answer back out of the manifest (same pattern as
-# U3/U7/T2 above); do NOT hardcode a model id, so this still means
-# something for a user who typed a different id at the prompt.
-P1_STRONG="$("$PY" -c 'import json,sys
-d=json.load(open(sys.argv[1],encoding="utf-8"))
-print(d["config"]["placeholders"]["values"].get("<strong-model-id>",""))' \
-  "$CH/.playbook-install.json" 2>/dev/null)"
-P1_FAST="$("$PY" -c 'import json,sys
-d=json.load(open(sys.argv[1],encoding="utf-8"))
-print(d["config"]["placeholders"]["values"].get("<fast-model-id>",""))' \
-  "$CH/.playbook-install.json" 2>/dev/null)"
-P1_MISSING=""
-if [ -z "$P1_STRONG" ] || [ -z "$P1_FAST" ]; then
-  P1_MISSING="ids-not-recorded-in-manifest"
-else
-  for c in start-ticket fix-ticket build-chart-ticket; do
-    f="$CH/commands/$c.md"
-    if [ ! -f "$f" ]; then P1_MISSING="$P1_MISSING $c(missing-file)"; continue; fi
-    grep -qF -- "$P1_STRONG" "$f" || P1_MISSING="$P1_MISSING $c(no-strong)"
-    grep -qF -- "$P1_FAST" "$f" || P1_MISSING="$P1_MISSING $c(no-fast)"
-  done
-fi
-yn "$([ -z "$P1_MISSING" ] && echo 0 || echo 1)" \
-   "P1b: all three commands carry the RECORDED ids (missing:${P1_MISSING:- none})"
+# T19a — no model question, nothing recorded for one, and no modelSettings written.
+# The question texts are the ones the installer used to print; the manifest and
+# settings.json are read as JSON, so a key that is present but empty still fails.
+notinlog p1 "Which model for the heavy work" "T19a: the install asks no model question (heavy work)"
+notinlog p1 "Which model for the quick, cheap lookups" "T19a: the install asks no model question (quick lookups)"
+T19A="$("$PY" - "$CH/.playbook-install.json" "$CH/settings.json" <<'PY'
+import json, sys
+out = []
+try:
+    v = json.load(open(sys.argv[1], encoding="utf-8"))["config"]["placeholders"]["values"]
+    out += [t for t in ("<strong-model-id>", "<fast-model-id>") if t in v]
+except Exception as exc:
+    out.append("manifest-unreadable(%s)" % exc)
+try:
+    if "modelSettings" in json.load(open(sys.argv[2], encoding="utf-8")):
+        out.append("settings.json:modelSettings")
+except Exception as exc:
+    out.append("settings-unreadable(%s)" % exc)
+sys.stdout.buffer.write(" ".join(out).encode("utf-8"))
+PY
+)"
+yn "$([ -z "$T19A" ] && echo 0 || echo 1)" \
+   "T19a: no model id recorded in the manifest and no modelSettings in settings.json (found: ${T19A:-none})"
 
-# P1c — Catches a regression back to the deleted-cheap-id design (Q2): the
-# fast id must be load-bearing in start-ticket.md too, and the light arm must
-# SET a tier rather than disclaim one.
-# All THREE commands, not just start-ticket: the light arm was reworded in every
-# one of them, so checking a single file leaves two of the three fixes untested.
+# P1d/P1e — verify check 1c, the stale-install detector. P1a only ever exercises the
+# green side: it proves a healthy install has no surviving token, which is also what a
+# check that had been deleted would report. Plant one and watch it fire, the U3 shape.
 #
-# The negative half matches the wording all three files ACTUALLY had, which is not
-# one string. start-ticket.md said "no model override"; fix-ticket.md said "no
-# override, so the specialist runs on its own pinned model"; build-chart-ticket.md
-# said the same thing with the line wrapped between "no" and "model override".
-# So: flatten newlines first (the wrap is real, and a per-line grep cannot see
-# across it), and accept the optional "model" word. Keyed to the literal
-#
-# `tr -d '\r'` BEFORE the flatten, and it is load-bearing, not hygiene. These .md
-# files reach the sandbox through git on Windows, so the wrap point is "no\r\n" —
-# flattening newlines alone leaves "no\r model override" and the pattern misses the
-# one variant the flatten was added for. Watched: with the CR left in, the wrapped
-# file passes a check that should fail it.
-P1C_MISSING=""
-for c in start-ticket fix-ticket build-chart-ticket; do
-  f="$CH/commands/$c.md"
-  if [ -f "$f" ] && [ -n "$P1_FAST" ] \
-     && grep -qF -- "$P1_FAST" "$f" \
-     && ! tr -d '\r' <"$f" | tr '\n' ' ' | grep -qE 'no( model)? override'; then
-    :
-  else
-    P1C_MISSING="$P1C_MISSING $c"
-  fi
-done
-if [ -z "$P1C_MISSING" ]; then
-  pass "P1c: all three commands carry the fast id, and no light arm still disclaims a tier"
-else
-  fail "P1c: all three commands carry the fast id, and no light arm still disclaims a tier (missing:$P1C_MISSING)"
-fi
-
-# P1d/P1e — verify check 1c's OTHER arm. P1a only ever exercises the green side:
-# it proves a healthy install has no surviving token, which is also what a check
-# that had been deleted would report. Plant one and watch it fire, the U3 shape.
-#
-# The two halves are planted separately on purpose, because 1c's fence is the thing
-# under test as much as its grep is. $CLAUDE_HOME is NOT the same set as "files this
-# installer manages": it also holds projects/**/memory/, the file-based memory store
-# the end-of-session writeback lands in. A note about THIS ticket quotes both token
-# names, no installer run could ever remove it, and a check that goes permanently red
-# over a file nobody can fix teaches the reader to ignore it — with a TODO naming a
-# remedy that does nothing. So: an unmanaged .md must NOT fire 1c, and a managed one
-# must, in the same install.
+# The halves are planted separately on purpose, because 1c's fence is the thing under
+# test as much as its grep is. $CLAUDE_HOME is NOT the same set as "files this installer
+# manages": it also holds projects/**/memory/, the file-based memory store the
+# end-of-session writeback lands in. A note quoting both token names cannot be removed
+# by any installer run, and a check that goes permanently red over a file nobody can fix
+# teaches the reader to ignore it. So: an unmanaged .md must NOT fire 1c, and a managed
+# one must, in the same install.
 mkdir -p "$CH/projects/p1proj/memory"
 cat > "$CH/projects/p1proj/memory/session-note.md" <<'MEMO'
-# what #135 was about
-The installer fills <fast-model-id> and <strong-model-id> in command bodies now.
+# a session note
+An older installer filled <fast-model-id> and <strong-model-id> in command bodies.
 MEMO
 nokeys p1u; run update p1u
-inlog p1u "yes — both model ids were filled in everywhere they are named" \
+inlog p1u "yes — no managed file still says <fast-model-id> or <strong-model-id>" \
   "P1d: a memory note quoting both tokens does NOT turn 1c red — it is not a managed file"
 notinlog p1u "session-note.md" "P1d: and 1c does not name it"
 
-# Now the managed half. Appending makes the file user-edited, so the update leaves it
-# alone (skip-edited) and the planted token is still there when verify runs.
+# P1f — the remedy 1c names is reachable where 1c fires: `update` needs no terminal,
+# and it replaces a managed command that still carries a token, keeping the old copy
+# beside it. Run with nothing on stdin, the way a script, CI or an agent runs it.
 # shellcheck disable=SC2016
 printf '\nDispatch on the tier `<strong-model-id>` belongs to.\n' >> "$CH/commands/start-ticket.md"
+nokeys p1f; run update p1f
+yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "P1f: the remedy runs with nothing on stdin (rc=$RC)"
+inlog p1f "yes — no managed file still says <fast-model-id> or <strong-model-id>" \
+  "P1f: after the remedy, 1c is green"
+yn "$(grep -qF '<strong-model-id>' "$CH/commands/start-ticket.md" 2>/dev/null && echo 1 || echo 0)" \
+   "P1f: the command no longer carries the token"
+yn "$(grep -qF '<strong-model-id>' "$CH/commands/start-ticket.md.bak" 2>/dev/null && echo 0 || echo 1)" \
+   "P1f: the old copy is kept as start-ticket.md.bak"
+
+# P1e — the red arm, on a managed file the update leaves alone: review-guidelines ships
+# as a stub the user fills in, so an update never replaces it. The token stays, 1c names
+# the file, and the TODO names a remedy that runs where the check fires.
+# shellcheck disable=SC2016
+printf '\nDispatch on the tier `<strong-model-id>` belongs to.\n' >> "$CH/skills/review-guidelines/SKILL.md"
 nokeys p1e; run update p1e
 inlog p1e "no — these files still say <fast-model-id> or <strong-model-id>:" \
-  "P1e: 1c goes RED when a managed command still carries a token"
-inlog p1e "commands/start-ticket.md" "P1e: and it names the file"
+  "P1e: 1c goes RED when a managed file still carries a token"
+inlog p1e "skills/review-guidelines/SKILL.md" "P1e: and it names the file"
 notinlog p1e "session-note.md" "P1e: still without dragging in the unmanaged memory note"
-inlog p1e "Re-run ./install.sh: it asks for both ids" \
-  "P1e: the TODO fires, and names a remedy that works on a file the installer owns"
-inlog p1e "the installer will not rewrite it" \
-  "P1e: and says what to do for the one file re-running cannot fix"
+inlog p1e "Run ./install.sh update: it asks nothing" \
+  "P1e: the TODO names a remedy that needs no terminal"
+inlog p1e "remove the line that names it by hand" \
+  "P1e: and says what to do for a file the update leaves alone"
+notinlog p1e "it asks for both ids" "P1e: the retired remedy (answer the model questions again) is gone"
+
+# P1g — the settings snippet is pasted by hand into ~/.claude/settings.json, so it pins
+# no model and carries no blank: a pasted `<...>` is a model id that does not exist.
+P1G="$("$PY" - "$REPO/templates/mcp/settings.json.snippet" <<'PY'
+import json, re, sys
+try:
+    raw = open(sys.argv[1], encoding="utf-8").read()
+    d = json.loads(raw)
+    out = [] if "hooks" in d else ["no-hooks-key"]
+    if "model" in d:
+        out.append("model-key")
+    out += re.findall(r"<[a-z][a-z-]*>", raw)
+except Exception as exc:
+    out = ["unreadable(%s)" % exc]
+sys.stdout.buffer.write(" ".join(out).encode("utf-8"))
+PY
+)" || P1G="python-failed"
+yn "$([ -z "$P1G" ] && echo 0 || echo 1)" \
+   "P1g: the settings snippet pins no model and carries no blank (found: ${P1G:-none})"
 fi
 
 # ---------------------------------------------------------------- MS1
-# Catches: an install that writes no per-model effort default, one that overwrites the
-# user's own effortLevel, a remove that takes the user's entry out with ours, and an
-# alias written as a modelSettings key. The harness reads full model ids there, so an
-# alias key is a setting that does nothing, and nothing says so.
+# Catches: an install that still writes a per-model effort default, one that touches a
+# modelSettings entry the user wrote, and a remove that can no longer take back the
+# entries an OLDER installer merged. Every dispatch sets its own effort now, so the
+# installer writes no modelSettings at all — but a manifest written before that still
+# records the merge, and remove still owes the user exactly that merge back, no more.
 #
-# ms1_ids — the recorded strong and fast ids, read from the manifest, one per line.
-ms1_ids() {
-  "$PY" - "$CH/.playbook-install.json" <<'PY'
+# ms1_levels — "id=level" for every modelSettings entry in settings.json, sorted,
+# space-separated; "none" when there is no modelSettings key at all.
+ms1_levels() {
+  "$PY" - "$CH/settings.json" <<'PY'
 import json, sys
-v = json.load(open(sys.argv[1], encoding="utf-8"))["config"]["placeholders"]["values"]
-sys.stdout.buffer.write(("%s\n%s\n" % (v.get("<strong-model-id>", ""), v.get("<fast-model-id>", ""))).encode("utf-8"))
-PY
-}
-
-# ms1_check PREFIX STRONG FAST STRONG_LEVEL FAST_LEVEL — one named case per printed line.
-# A level of "-" asserts the id has no entry at all.
-ms1_check() {
-  local verdict name
-  while IFS='|' read -r verdict name; do
-    [ -n "$name" ] || continue
-    if [ "$verdict" = ok ]; then pass "$1 $name"; else fail "$1 $name"; fi
-  done < <("$PY" - "$CH/settings.json" "$2" "$3" "$4" "$5" <<'PY'
-import json, sys
-path, strong, fast, level_strong, level_fast = sys.argv[1:6]
-def say(ok, name):
-    sys.stdout.buffer.write(("%s|%s\n" % ("ok" if ok else "no", name)).encode("utf-8"))
 try:
-    ms = json.load(open(path, encoding="utf-8")).get("modelSettings") or {}
+    d = json.load(open(sys.argv[1], encoding="utf-8"))
 except Exception as exc:
-    ms = {}
-    say(False, "settings.json reads as JSON (%s)" % exc)
-for mid, level in ((strong, level_strong), (fast, level_fast)):
-    got = (ms.get(mid) or {}).get("effortLevel") if mid in ms else None
-    if level == "-":
-        say(mid not in ms, "modelSettings has no entry for %s (got %r)" % (mid, ms.get(mid)))
-    else:
-        say(got == level, "modelSettings[%s].effortLevel is %s (got %r)" % (mid, level, got))
-say(all("claude-" in k for k in ms), "every modelSettings key is a full model id (%s)" % ", ".join(sorted(ms)))
+    sys.stdout.buffer.write(("unreadable(%s)" % exc).encode("utf-8"))
+    sys.exit(0)
+if "modelSettings" not in d:
+    sys.stdout.buffer.write(b"none")
+    sys.exit(0)
+ms = d["modelSettings"] or {}
+sys.stdout.buffer.write(" ".join("%s=%s" % (k, (ms[k] or {}).get("effortLevel"))
+                                 for k in sorted(ms)).encode("utf-8"))
 PY
-)
 }
 
 # ms1_cr LOG TEXT — the CR bytes on the log lines holding TEXT, read as bytes: Git
@@ -1231,104 +1269,79 @@ sys.stdout.buffer.write(str(n).encode("utf-8"))' "$LOGS/$1.out" "$2"
 }
 
 if want MS1; then
-banner "MS1 · per-model effort defaults are merged into settings.json, never over yours"
+banner "MS1 · no modelSettings written; a user's entry and an older merge are respected"
+
+# MS1a — a fresh install writes no modelSettings, and the confirm screen promises none.
 fresh_env ms1; with_servers
 keys ms1 "${FULL[@]}"; run install ms1
 yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "MS1a exits 0 (rc=$RC)"
-MS1_IDS="$(ms1_ids)"
-MS1_STRONG="$(printf '%s\n' "$MS1_IDS" | sed -n 1p)"
-MS1_FAST="$(printf '%s\n' "$MS1_IDS" | sed -n 2p)"
-yn "$([ -n "$MS1_STRONG" ] && [ -n "$MS1_FAST" ] && [ "$MS1_STRONG" != "$MS1_FAST" ] && echo 0 || echo 1)" \
-   "MS1a the manifest records two different model ids (strong=$MS1_STRONG fast=$MS1_FAST)"
-ms1_check MS1a "$MS1_STRONG" "$MS1_FAST" medium high
-inlog ms1 "modelSettings / $MS1_STRONG / effortLevel=medium" \
-  "MS1a the confirm screen lists the strong id's effort default before anything is written"
-inlog ms1 "modelSettings / $MS1_FAST / effortLevel=high" \
-  "MS1a the confirm screen lists the fast id's effort default before anything is written"
-inlog ms1 "merged per-model effort defaults (modelSettings)" "MS1a the install says it merged them"
+MS1A="$(ms1_levels)"
+yn "$([ "$MS1A" = "none" ] && echo 0 || echo 1)" "MS1a settings.json has no modelSettings key (got: $MS1A)"
+notinlog ms1 "modelSettings / " "MS1a the confirm screen lists no modelSettings entry"
+notinlog ms1 "per-model effort defaults" "MS1a the install says nothing about effort defaults"
 
-# MS1e — on a settings.json that had no modelSettings, the user then adds an id of their
-# own and edits a level we wrote. Remove takes back only the entry still as we wrote it.
-"$PY" - "$CH/settings.json" "$MS1_FAST" <<'PY'
-import json, sys
-path, fast = sys.argv[1:3]
-d = json.load(open(path, encoding="utf-8"))
-d["modelSettings"]["claude-haiku-5"] = {"effortLevel": "low"}
-d["modelSettings"][fast]["effortLevel"] = "xhigh"
-json.dump(d, open(path, "w", encoding="utf-8"), indent=2)
-PY
-keys ms1er '' 'y'; run remove ms1er
-yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "MS1e remove exits 0 (rc=$RC)"
-ms1_check MS1e "$MS1_STRONG" "$MS1_FAST" - xhigh
-MS1E_OWN="$("$PY" -c 'import json,sys
-d = json.load(open(sys.argv[1], encoding="utf-8")).get("modelSettings") or {}
-sys.stdout.buffer.write(str((d.get("claude-haiku-5") or {}).get("effortLevel")).encode("utf-8"))' \
-  "$CH/settings.json" 2>/dev/null)"
-yn "$([ "$MS1E_OWN" = "low" ] && echo 0 || echo 1)" \
-   "MS1e an id the user added after install survives remove (got: $MS1E_OWN)"
-inlog ms1er "modelSettings/$MS1_FAST — kept, you changed it since install" \
-  "MS1e remove reports the edited level it kept"
-yn "$(ms1_cr ms1er "modelSettings/$MS1_FAST")" \
-   "MS1e the kept line carries no CR byte"
-
-# MS1f — a hook-less install still merges the effort defaults, and wires no hooks.
-fresh_env ms1f; with_servers
-keys ms1f '' '' '1' 'n' '' '2' 'n' '' '3' 'n' '1' '' '4' 'n' '' '6' 'n' '' '7' \
-          'i' 'later' '' '' '' '' '' '' '' '' 'y' '' '' '' ''
-run install ms1f
-yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "MS1f aligner-only install exits 0 (rc=$RC)"
-notinlog ms1f "merged hook wiring" "MS1f setup: no hook wiring is merged"
-MS1F_IDS="$(ms1_ids)"
-ms1_check MS1f "$(printf '%s\n' "$MS1F_IDS" | sed -n 1p)" "$(printf '%s\n' "$MS1F_IDS" | sed -n 2p)" medium high
-inlog ms1f "merged per-model effort defaults (modelSettings)" "MS1f the install says it merged them"
-yn "$("$PY" -c 'import json,sys
-sys.exit(0 if "hooks" not in json.load(open(sys.argv[1], encoding="utf-8")) else 1)' "$CH/settings.json" 2>/dev/null; echo $?)" \
-   "MS1f settings.json carries no hooks key"
-
-# MS1b — the user's own level for the strong id is kept and reported; the fast one lands.
+# MS1b — the user's own entry is left exactly as it was, and no conflict is reported.
 fresh_env ms1b; with_servers
-"$PY" - "$CH/settings.json" "$MS1_STRONG" <<'PY'
+"$PY" - "$CH/settings.json" <<'PY'
 import json, sys
-json.dump({"modelSettings": {sys.argv[2]: {"effortLevel": "low"}}}, open(sys.argv[1], "w", encoding="utf-8"), indent=2)
+json.dump({"modelSettings": {"claude-opus-5-5": {"effortLevel": "low"}}},
+          open(sys.argv[1], "w", encoding="utf-8"), indent=2)
 PY
 keys ms1b "${FULL[@]}"; run install ms1b
 yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "MS1b exits 0 with a modelSettings of the user's own (rc=$RC)"
-ms1_check MS1b "$MS1_STRONG" "$MS1_FAST" low high
-inlog ms1b "modelSettings/$MS1_STRONG/effortLevel — kept yours ('low')" \
-  "MS1b the kept value is reported as a conflict"
-yn "$(ms1_cr ms1b "kept yours ('low')")" \
-   "MS1b the conflict line carries no CR byte"
+MS1B="$(ms1_levels)"
+yn "$([ "$MS1B" = "claude-opus-5-5=low" ] && echo 0 || echo 1)" \
+   "MS1b the user's entry survives untouched and nothing is added (got: $MS1B)"
+notinlog ms1b "modelSettings/claude-opus-5-5/effortLevel — kept yours" \
+  "MS1b no conflict is reported, because nothing was offered"
 
-# MS1c — remove takes back our entry and only ours.
-keys ms1r '' 'y'; run remove ms1r
+# MS1c — an install from an OLDER installer: its manifest records a modelSettings merge.
+# The record is built by the merge the installer still ships (merge-json), from the two
+# entries an older install wrote, so its shape is the real one. The user then adds an id
+# of their own and edits a level the older install wrote. Remove takes back only the
+# entry still as it was written.
+fresh_env ms1c; with_servers
+keys ms1c "${FULL[@]}"; run install ms1c
+yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "MS1c setup: install exits 0 (rc=$RC)"
+mkdir -p "$SANDBOX/ms1c"
+printf '{"modelSettings": {"claude-opus-5-5": {"effortLevel": "medium"}, "claude-sonnet-5": {"effortLevel": "high"}}}\n' \
+  > "$SANDBOX/ms1c/old-additions.json"
+( cd "$REPO" && "$PY" install-lib.py merge-json "$CH/settings.json" "$SANDBOX/ms1c/old-additions.json" ) \
+  > "$SANDBOX/ms1c/merge.json" 2> "$SANDBOX/ms1c/merge.err"
+chk $? "MS1c setup: merge-json still runs (stderr in $SANDBOX/ms1c/merge.err)"
+"$PY" - "$CH/.playbook-install.json" "$SANDBOX/ms1c/merge.json" "$CH/settings.json" <<'PY'
+import json, sys
+man_path, merge_path, settings = sys.argv[1:4]
+man = json.load(open(man_path, encoding="utf-8"))
+rec = json.load(open(merge_path, encoding="utf-8"))
+# The same accumulation write_manifest does: one entry per target.
+for entry in man.setdefault("json", []):
+    if entry.get("target") == rec["target"]:
+        for p in rec["added"]:
+            if p not in entry["added"]:
+                entry["added"].append(p)
+        entry.setdefault("values", {}).update(rec.get("values") or {})
+        break
+else:
+    man["json"].append({"target": rec["target"], "added": rec["added"], "values": rec.get("values") or {}})
+json.dump(man, open(man_path, "w", encoding="utf-8"), indent=2, sort_keys=True)
+d = json.load(open(settings, encoding="utf-8"))
+d["modelSettings"]["claude-haiku-5"] = {"effortLevel": "high"}
+d["modelSettings"]["claude-sonnet-5"]["effortLevel"] = "xhigh"
+json.dump(d, open(settings, "w", encoding="utf-8"), indent=2)
+PY
+chk $? "MS1c setup: recorded the older merge and made the user's two changes"
+yn "$([ "$(ms1_levels)" = "claude-haiku-5=high claude-opus-5-5=medium claude-sonnet-5=xhigh" ] && echo 0 || echo 1)" \
+   "MS1c setup: settings.json holds the older merge plus the user's changes (got: $(ms1_levels))"
+keys ms1cr '' 'y'; run remove ms1cr
 yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "MS1c remove exits 0 (rc=$RC)"
-ms1_check MS1c "$MS1_STRONG" "$MS1_FAST" low -
-
-# MS1d — an alias is never written as a key; the skip is named.
-mkdir -p "$SANDBOX/ms1d"
-printf '{"paths": [], "values": {"<strong-model-id>": "opus", "<fast-model-id>": "claude-sonnet-5"}, "delete": []}\n' \
-  > "$SANDBOX/ms1d/spec.json"
-( cd "$REPO" && "$PY" install-lib.py model-settings "$SANDBOX/ms1d/spec.json" ) \
-  > "$SANDBOX/ms1d/out.json" 2> "$SANDBOX/ms1d/err.txt"
-chk $? "MS1d install-lib.py model-settings runs (stderr in $SANDBOX/ms1d/err.txt)"
-MS1D="$("$PY" -c 'import json,sys
-d = json.load(open(sys.argv[1], encoding="utf-8")).get("modelSettings") or {}
-sys.stdout.buffer.write((" ".join(sorted(d)) + "|" + str((d.get("claude-sonnet-5") or {}).get("effortLevel"))).encode("utf-8"))' \
-  "$SANDBOX/ms1d/out.json" 2>/dev/null)"
-yn "$([ "$MS1D" = "claude-sonnet-5|high" ] && echo 0 || echo 1)" \
-   "MS1d only the full id is written, at high (got: $MS1D)"
-yn "$(grep -qF 'opus' "$SANDBOX/ms1d/err.txt" && echo 0 || echo 1)" \
-   "MS1d the skipped alias is named on stderr"
-
-# One model for both tiers is a supported setup; the strong level stands for it.
-printf '{"paths": [], "values": {"<strong-model-id>": "claude-x-1", "<fast-model-id>": "claude-x-1"}, "delete": []}\n' \
-  > "$SANDBOX/ms1d/same.json"
-MS1E="$( ( cd "$REPO" && "$PY" install-lib.py model-settings "$SANDBOX/ms1d/same.json" ) 2>/dev/null \
-  | "$PY" -c 'import json,sys
-d = json.load(sys.stdin).get("modelSettings") or {}
-sys.stdout.buffer.write((" ".join(sorted(d)) + "|" + str((d.get("claude-x-1") or {}).get("effortLevel"))).encode("utf-8"))' 2>/dev/null)"
-yn "$([ "$MS1E" = "claude-x-1|medium" ] && echo 0 || echo 1)" \
-   "MS1d one id for both tiers gets the strong level (got: $MS1E)"
+MS1C="$(ms1_levels)"
+yn "$([ "$MS1C" = "claude-haiku-5=high claude-sonnet-5=xhigh" ] && echo 0 || echo 1)" \
+   "MS1c remove takes back only the older entry still as written (got: $MS1C)"
+inlog ms1cr "modelSettings/claude-sonnet-5 — kept, you changed it since install" \
+  "MS1c remove reports the edited level it kept"
+yn "$(ms1_cr ms1cr "modelSettings/claude-sonnet-5")" \
+   "MS1c the kept line carries no CR byte"
 fi
 
 # ══════════════════════════════════════════════════════════════════════════
@@ -1453,19 +1466,73 @@ notinlog u4u "Retired units still on disk" "an orphan that is not a retired unit
 fi
 
 # ---------------------------------------------------------------- U5
-# Catches: a frozen file mentioned once and never again — skip-edited summarised
-# into a class that scrolls past, and absent from the list of things left to do.
+# Catches: a file the user changed being frozen forever on update — never refreshed,
+# and mentioned once in a class that scrolls past. An update replaces it with this
+# version and keeps the user's copy beside it as <file>.bak, named in the summary.
 if want U5; then
-banner "U5 · an edited file is raised as a TODO, with its diff command"
+banner "U5 · an edited file is replaced on update, and the user's copy is kept as .bak"
 fresh_env u5; with_servers
 keys u5 "${FULL[@]}"; run install u5
 yn "$([ -f "$CH/commands/end-of-day.md" ] && echo 0 || echo 1)" "end-of-day.md is installed to edit"
 printf '\nU5-EDITED-BY-HAND-AFTER-INSTALL\n' >> "$CH/commands/end-of-day.md"
+# T-FI (S7c-i): the other direction, in the same update. These four ship empty or as a
+# stub and the user is told to fill them in, so an edit there is the setup working:
+# the update keeps it, writes no .bak, and says it was kept. (The two stub skills of
+# the same rule are S3 and S4.)
+U5FI="repo-allowlist CLAUDE.md tracker.md dependency-graph.html"
+for f in $U5FI; do
+  if [ -f "$CH/$f" ] && printf '\nT-FI-FILLED-IN-%s\n' "$f" >> "$CH/$f"; then
+    pass "T-FI $f is installed and filled in by hand"
+  else
+    fail "T-FI $f is installed and filled in by hand"
+  fi
+done
 nokeys u5u; run update u5u
-inlog u5u "was kept, so this update did not refresh it" "the edited file is raised as a TODO"
-inlog u5u "See what this clone would have written: diff " "the TODO carries the diff command"
-if grep -qF 'U5-EDITED-BY-HAND-AFTER-INSTALL' "$CH/commands/end-of-day.md" 2>/dev/null; then
-  pass "skip-edited still means LEFT ALONE"; else fail "skip-edited still means LEFT ALONE"; fi
+for f in $U5FI; do
+  yn "$(grep -qF "T-FI-FILLED-IN-$f" "$CH/$f" 2>/dev/null && echo 0 || echo 1)" \
+     "T-FI the update keeps the filled-in $f"
+  U5FB="$(find "$CH" -maxdepth 1 -name "$f.bak*" 2>/dev/null | wc -l | tr -d ' ')"
+  yn "$([ "$U5FB" = "0" ] && echo 0 || echo 1)" "T-FI no .bak is written for $f ($U5FB found)"
+  inlog u5u "/$f was kept, so this update did not refresh it" "T-FI the summary says $f was kept"
+done
+yn "$(grep -qF 'U5-EDITED-BY-HAND-AFTER-INSTALL' "$CH/commands/end-of-day.md" 2>/dev/null && echo 1 || echo 0)" \
+   "the edited file is replaced with this version"
+yn "$(grep -qF 'U5-EDITED-BY-HAND-AFTER-INSTALL' "$CH/commands/end-of-day.md.bak" 2>/dev/null && echo 0 || echo 1)" \
+   "the user's copy is kept beside it as end-of-day.md.bak"
+inlog u5u "commands/end-of-day.md.bak" "the summary names the .bak"
+# Named, since T-FI's four filled-in files in this same update DO raise that line.
+notinlog u5u "commands/end-of-day.md was kept, so this update did not refresh it" "no frozen-file to-do is raised"
+
+# The copy cannot be made: a cp that refuses every .bak destination. The update must then
+# leave the file and the skill folder as the user wrote them, say so, and not record the
+# edit as its own, or the next update would overwrite it with no copy at all.
+mkdir -p "$SANDBOX/u5/shim"
+# shellcheck disable=SC2016
+printf '#!/usr/bin/env bash\nfor a in "$@"; do last="$a"; done\ncase "$last" in\n  *.bak|*.bak.[0-9]*) echo "U5-CP-REFUSED $last" >&2; exit 1 ;;\nesac\nexec "%s" "$@"\n' \
+  "$(command -v cp)" > "$SANDBOX/u5/shim/cp"
+chmod +x "$SANDBOX/u5/shim/cp"
+printf '\nU5-SECOND-EDIT\n' >> "$CH/commands/end-of-day.md"
+printf '\nU5-SKILL-EDIT\n' >> "$CH/skills/tdd/SKILL.md"
+# A PATH entry cannot hold a drive colon, so a C:/ scratch folder needs its POSIX form.
+U5SHIM="$SANDBOX/u5/shim"
+if command -v cygpath >/dev/null 2>&1; then U5SHIM="$(cygpath -u "$U5SHIM")"; fi
+nokeys u5f; PATH="$U5SHIM:$PATH" run update u5f
+yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "a failed backup does not stop the update (rc=$RC)"
+yn "$([ "$(grep -c 'U5-CP-REFUSED' "$LOGS/u5f.err")" = "2" ] && echo 0 || echo 1)" \
+   "cp was refused twice, so the two cases below ran the failed-backup branch"
+yn "$(grep -qF 'U5-SECOND-EDIT' "$CH/commands/end-of-day.md" 2>/dev/null && echo 0 || echo 1)" \
+   "no backup, no replace: the edited file is left as the user wrote it"
+yn "$(grep -qF 'U5-SKILL-EDIT' "$CH/skills/tdd/SKILL.md" 2>/dev/null && echo 0 || echo 1)" \
+   "no backup, no replace: the edited skill folder is left as the user wrote it"
+inlog u5f "command:end-of-day — you changed it since install, and its copy could not be saved, so it was not replaced" \
+  "the summary says the file was not replaced"
+inlog u5f "skill:tdd — you changed it since install, and its copy could not be saved, so it was not replaced" \
+  "the summary says the skill folder was not replaced"
+nokeys u5r; run update u5r
+yn "$(grep -qF 'U5-SECOND-EDIT' "$CH/commands/end-of-day.md.bak.1" 2>/dev/null && echo 0 || echo 1)" \
+   "once cp works, the file's edit is still seen as the user's and kept as .bak.1"
+yn "$(grep -qF 'U5-SKILL-EDIT' "$CH/.playbook-backups/tdd.bak/SKILL.md" 2>/dev/null && echo 0 || echo 1)" \
+   "once cp works, the skill edit is still seen as the user's and kept under .playbook-backups"
 fi
 
 # ---------------------------------------------------------------- U6
@@ -1477,6 +1544,13 @@ banner "U6 · a NEW unfilled token tells the user how to answer it"
 fresh_env u6; with_servers; clone_repo "$SANDBOX/u6/repo"
 keys u6 "${FULL[@]}"; run_in "$SANDBOX/u6/repo" install u6
 inlog u6 "yes — nothing left unfilled" "check 1 is GREEN before the token is planted"
+# A backup beside a managed file is not a managed file: Claude Code loads .md only, and a
+# kept copy may hold any blank at all. So a blank that sits only in one must not count.
+printf 'tools: Read, <bak-only-token>\n' > "$CH/agents/aligner.md.bak"
+printf 'model: <bak-only-token>\n' > "$CH/agents/aligner.md.bak.1"
+nokeys u6b; run_in "$SANDBOX/u6/repo" update u6b
+inlog u6b "yes — nothing left unfilled" "check 1 stays GREEN with a blank only in a .bak copy"
+notinlog u6b "<bak-only-token>" "check 1 does not name the .bak copy's blank"
 # A token this installer never asks about, on a tools: line of ONE agent template.
 # Check 1 greps agents/ and skills/ for ^(name|model|tools): lines carrying
 # <[a-z][a-z-]*>, so the name must be letters and hyphens only — a digit in it
@@ -1516,8 +1590,23 @@ PYSTAMP
 # Locks stamp sites 1 and 2 - placeholder_stage writing it into the spec, and
 # write_manifest carrying it from the spec into the manifest. Remove either, red.
 stamp_is; chk $? "install RECORDS contract $WANT_CONTRACT in the manifest"
+# #233: rewind the write answer to a pre-#233 recording (neither a value nor a
+# delete), so the update has to backfill it from the local-markdown route.
+"$PY" - "$CH/.playbook-install.json" <<'PYU7TW'
+import json, sys
+p = sys.argv[1]
+m = json.load(open(p, encoding="utf-8"))
+ph = m["config"]["placeholders"]
+ph.get("values", {}).pop("<tracker-write-tools>", None)
+ph["delete"] = [x for x in ph.get("delete", []) if x != "<tracker-write-tools>"]
+json.dump(m, open(p, "w", encoding="utf-8"), indent=2)
+PYU7TW
+chk $? "TW rewound the manifest to a recording with no write answer"
 nokeys u7u; run update u7u
 yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "the update completes (rc=$RC)"
+U7TW="$(tw_recorded)"
+yn "$([ "$U7TW" = "value=Edit" ] && echo 0 || echo 1)" \
+   "TW the update backfills <tracker-write-tools> = Edit on local-markdown ($U7TW)"
 # Locks stamp site 3 - load_recorded_config carrying it back into the replayed spec.
 # Without it this run's own write_manifest resets the stamp to 0, which arms a false
 # stop later that cannot be cleared. This is the assertion that fails on its own.
@@ -1544,7 +1633,7 @@ printf -- '---\ndescription: retired stub\n---\n' > "$R/templates/commands/encod
 mkdir -p "$R/templates/skills/memory-tag-lint"
 printf -- '---\nname: memory-tag-lint\ndescription: retired stub\n---\n' \
   > "$R/templates/skills/memory-tag-lint/SKILL.md"
-keys u8 '' '' 'e' '5' '4' '' 'i' '' '' '' '' '' '' '' '' 'y' "$SANDBOX/ws" ''
+keys u8 '' '' 'e' '5' '4' '' 'i' '' '' '' '' '' '' 'y' "$SANDBOX/ws" ''
 run_in "$R" install u8
 u8_missing=0
 for rel in "${U8_RELS[@]}"; do [ -e "$CH/$rel" ] || u8_missing=1; done
@@ -1694,10 +1783,23 @@ if grep -qF 'S1-V3-MARKER' "$CH/skills/diagnose/SKILL.md"; then pass "S1 update 
 notinlog s1u "hooks/block-dangerous-git.sh was kept" "S1 update did not keep hook:block-dangerous-git"
 notinlog s1u "hooks/block-infra-staging.sh was kept" "S1 update did not keep hook:block-infra-staging"
 notinlog s1u "skills/diagnose was kept" "S1 update did not keep skill:diagnose"
-if grep -qF 'S1-HAND-EDIT-NEVER-COMMITTED' "$CH/hooks/block-secret-staging.sh"; then pass "S1 marker survived in hook:block-secret-staging"; else fail "S1 marker survived in hook:block-secret-staging"; fi
-if grep -qF 'S1-HAND-EDIT-NEVER-COMMITTED' "$CH/skills/tdd/SKILL.md"; then pass "S1 marker survived in skill:tdd"; else fail "S1 marker survived in skill:tdd"; fi
-inlog s1u "hooks/block-secret-staging.sh was kept" "S1 update kept edited hook:block-secret-staging"
-inlog s1u "skills/tdd was kept" "S1 update kept edited skill:tdd"
+# The hand edits match no version, so the update replaces them and keeps the user's
+# copy: a file beside itself as <file>.bak, a skill directory in .playbook-backups/,
+# because a copy left in skills/ would load as a second skill.
+yn "$(grep -qF 'S1-HAND-EDIT-NEVER-COMMITTED' "$CH/hooks/block-secret-staging.sh" 2>/dev/null && echo 1 || echo 0)" \
+   "S1 update replaced edited hook:block-secret-staging"
+yn "$(grep -qF 'S1-HAND-EDIT-NEVER-COMMITTED' "$CH/hooks/block-secret-staging.sh.bak" 2>/dev/null && echo 0 || echo 1)" \
+   "S1 the edited hook is kept beside it as block-secret-staging.sh.bak"
+yn "$(grep -qF 'S1-HAND-EDIT-NEVER-COMMITTED' "$CH/skills/tdd/SKILL.md" 2>/dev/null && echo 1 || echo 0)" \
+   "S1 update replaced edited skill:tdd"
+yn "$(grep -qF 'S1-HAND-EDIT-NEVER-COMMITTED' "$CH/.playbook-backups/tdd.bak/SKILL.md" 2>/dev/null && echo 0 || echo 1)" \
+   "S1 the edited skill is kept as .playbook-backups/tdd.bak"
+yn "$([ ! -e "$CH/skills/tdd.bak" ] && echo 0 || echo 1)" \
+   "S1 no copy of the skill is left in skills/, where it would load as a second skill"
+inlog s1u "hooks/block-secret-staging.sh.bak" "S1 the summary names the hook's .bak"
+inlog s1u ".playbook-backups/tdd.bak" "S1 the summary names the skill's .bak"
+notinlog s1u "hooks/block-secret-staging.sh was kept" "S1 update did not keep edited hook:block-secret-staging"
+notinlog s1u "skills/tdd was kept" "S1 update did not keep edited skill:tdd"
 fi
 
 # ---------------------------------------------------------------- S2
@@ -1837,6 +1939,188 @@ if grep -qF 'S6-HAND-EDIT-NEVER-SHIPPED' "$CH/hooks/block-secret-staging.sh" 2>/
 if grep -qF 'S6-HAND-EDIT-NEVER-SHIPPED' "$CH/skills/tdd/SKILL.md" 2>/dev/null; then pass "S6 remove kept hand-edited skill:tdd"; else fail "S6 remove kept hand-edited skill:tdd"; fi
 fi
 
+# ---------------------------------------------------------------- UB1
+# Catches (T19): an update from an OLDER install — the one that asked for two model
+# ids, pinned 17 agents to them and filled them into three command bodies — reading
+# those files as `edited` instead of `outdated`, and a file the user did change being
+# frozen forever instead of replaced with their copy kept beside it.
+#
+# The older install is rebuilt here, in a sandbox git repo, the way S1 builds history:
+# v1 is today's templates with the 17 pins and the command-body tokens put back, and the
+# older installer's own fill is replayed by hand — both tokens, wherever they stand —
+# before its answers and hashes are recorded in the manifest. CI
+# checks out one commit, so the older revision cannot be read from this repo's history.
+#
+# Two of the files also get a stale recorded hash, so their verdict has to come from
+# comparing the file against older committed versions as the recorded answers would
+# have filled them (_as_installed). A command body is filled only through the retired
+# tokens, so that is the case that proves RETIRED_MODEL_TOKENS still does its job.
+UB1_STRONG_AGENTS="aligner context-gatherer decision-steward fixer-planner integration-tester integrator map-reviewer pitch-judge planner project-surveyor release-reviewer repo-reviewer test-planner tester"
+UB1_FAST_AGENTS="ticket-analyzer repo-gatherer serena-lookup"
+UB1_COMMANDS="start-ticket fix-ticket build-chart-ticket"
+if want UB1; then
+banner "UB1 · an update from an older install: outdated, not edited; an edit is kept as .bak"
+fresh_env ub1; with_servers; R="$SANDBOX/ub1/repo"; clone_repo "$R"
+cp "$REPO/.gitattributes" "$R/"
+ub1commit() {
+  git -C "$R" add .gitattributes install.sh install-lib.py templates && \
+  git -C "$R" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false commit -qm "$1" >/dev/null
+}
+# v1: put back the pins and the body tokens the older templates carried.
+"$PY" - "$R/templates" "$UB1_STRONG_AGENTS" "$UB1_FAST_AGENTS" "$UB1_COMMANDS" <<'PY'
+import os, sys
+tpl, strong, fast, commands = sys.argv[1], sys.argv[2].split(), sys.argv[3].split(), sys.argv[4].split()
+def edit(path, fn):
+    data = open(path, "rb").read().decode("utf-8").replace("\r\n", "\n")
+    new = fn(data)
+    assert new != data, path
+    open(path, "wb").write(new.encode("utf-8"))
+def pin(token):
+    def fn(data):
+        head, rest = data.split("\n---\n", 1)
+        lines = [l for l in head.split("\n") if not l.startswith(("model:", "effort:"))]
+        return "\n".join(lines + ["model: %s" % token, "effort: high"]) + "\n---\n" + rest
+    return fn
+for a in strong:
+    edit(os.path.join(tpl, "agents", a + ".md"), pin("<strong-model-id>"))
+for a in fast:
+    edit(os.path.join(tpl, "agents", a + ".md"), pin("<fast-model-id>"))
+for c in commands:
+    edit(os.path.join(tpl, "commands", c + ".md"),
+         lambda d: d + "\nA heavy dispatch runs on `<strong-model-id>`, a light one on `<fast-model-id>`.\n")
+PY
+chk $? "UB1 setup: v1 templates carry the 17 pins and the command-body tokens"
+if git -C "$R" init -q && ub1commit v1; then pass "UB1 setup: committed v1"; else fail "UB1 setup: committed v1"; fi
+keys ub1 "${FULL[@]}"; run_in "$R" install ub1
+yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "UB1 setup: v1 installs (rc=$RC)"
+# The older installer's fill and its manifest record: the two answers, each filled
+# file's hash as filled, and a stale hash on one agent and one command.
+# The preset installs most of the 17, not all: the ones it installs are the population,
+# written to ub1-units.txt, and every later check walks that list.
+UB1_UNITS="$LOGS/ub1-units.txt"
+"$PY" - "$CH" "$REPO/install-lib.py" "$UB1_STRONG_AGENTS $UB1_FAST_AGENTS" "$UB1_COMMANDS" "$UB1_UNITS" <<'PY'
+import importlib.util, json, os, sys
+ch, lib, agents, commands, listing = (sys.argv[1], sys.argv[2], sys.argv[3].split(),
+                                      sys.argv[4].split(), sys.argv[5])
+spec = importlib.util.spec_from_file_location("pblib", lib)
+pblib = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(pblib)
+values = {"<strong-model-id>": "claude-opus-5-5", "<fast-model-id>": "claude-sonnet-5"}
+rows = [("agent:" + a, os.path.join(ch, "agents", a + ".md")) for a in agents] + \
+       [("command:" + c, os.path.join(ch, "commands", c + ".md")) for c in commands]
+rows = [(u, p) for u, p in rows if os.path.isfile(p)]
+paths = [p for _, p in rows]
+assert len([u for u, _ in rows if u.startswith("agent:")]) >= 10, "too few pinned agents installed"
+assert all(("command:" + c) in dict(rows) for c in commands), "a token-carrying command is not installed"
+# The older installer filled both tokens wherever they stood: on the model: line and
+# in command prose. Done by hand here, so the fixture does not lean on the code under
+# test (RETIRED_MODEL_TOKENS is what the update side must still honour).
+for p in paths:
+    data = open(p, "rb").read()
+    new = data
+    for tok, val in values.items():
+        new = new.replace(tok.encode("utf-8"), val.encode("utf-8"))
+    assert new != data, "nothing to fill in %s" % p
+    open(p, "wb").write(new)
+for p in paths:
+    assert "-model-id>" not in open(p, encoding="utf-8").read(), p
+mpath = os.path.join(ch, ".playbook-install.json")
+man = json.load(open(mpath, encoding="utf-8"))
+man["config"]["placeholders"]["values"].update(values)
+for uid, p in rows:
+    man["units"][uid]["hash"] = pblib.hash_path(p)
+for uid in ("agent:planner", "command:start-ticket"):
+    man["units"][uid]["hash"] = "0" * 64
+json.dump(man, open(mpath, "w", encoding="utf-8"), indent=2, sort_keys=True)
+open(listing, "w", newline="\n").write("".join(u + "\n" for u, _ in rows))
+print("    (%d pinned or token-carrying files installed)" % len(rows))
+PY
+chk $? "UB1 setup: replayed the older install's fill and recorded its answers"
+# The user's own change, to a file no version ever shipped like this.
+printf '\nUB1-EDITED-BY-HAND\n' >> "$CH/commands/end-of-day.md"
+# v2: today's templates.
+if rm -rf "$R/templates" && ( cd "$REPO" && tar -cf - templates ) | ( cd "$R" && tar xf - ) && ub1commit v2; then
+  pass "UB1 setup: committed v2 (today's templates)"
+else
+  fail "UB1 setup: committed v2 (today's templates)"
+fi
+
+nokeys ub1l; run_in "$R" list ub1l
+UB1_NOT_OUTDATED=""
+while IFS= read -r u; do
+  grep -qE "outdated +$u( |\$)" "$LOGS/ub1l.out" || UB1_NOT_OUTDATED="$UB1_NOT_OUTDATED $u"
+done < "$UB1_UNITS"
+yn "$([ -s "$UB1_UNITS" ] && [ -z "$UB1_NOT_OUTDATED" ] && echo 0 || echo 1)" \
+   "UB1 list: every pinned agent and token-carrying command reads outdated (not:${UB1_NOT_OUTDATED:- none})"
+if grep -qE 'edited +command:end-of-day' "$LOGS/ub1l.out"; then
+  pass "UB1 list: the hand-edited command reads edited"
+else
+  fail "UB1 list: the hand-edited command reads edited"
+fi
+
+nokeys ub1u; run_in "$R" update ub1u
+yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "UB1 update exits 0 with nothing on stdin (rc=$RC)"
+# "Today's version" as installed: the template's own model:/effort: lines exactly (none,
+# or the haiku pin), and neither old id anywhere. Not cmp: the installed file also
+# carries this run's fills (tool grants), which the raw template does not.
+ub1_pins() { awk 'NR > 1 && /^---/ { exit } /^(model|effort):/' "$1" 2>/dev/null | tr -d '\r'; }
+UB1_STALE=""
+while IFS= read -r u; do
+  d="${u%%:*}s"; n="${u#*:}"
+  [ "$(ub1_pins "$CH/$d/$n.md")" = "$(ub1_pins "$R/templates/$d/$n.md")" ] || UB1_STALE="$UB1_STALE $u(pins)"
+  grep -qE 'claude-(opus-5-5|sonnet-5)|-model-id>' "$CH/$d/$n.md" 2>/dev/null && UB1_STALE="$UB1_STALE $u(old-id)"
+  [ -e "$CH/$d/$n.md.bak" ] && UB1_STALE="$UB1_STALE $u(.bak)"
+done < "$UB1_UNITS"
+yn "$([ -s "$UB1_UNITS" ] && [ -z "$UB1_STALE" ] && echo 0 || echo 1)" \
+   "UB1 update: each is now today's version, and none got a .bak (wrong:${UB1_STALE:- none})"
+notinlog ub1u "agents/planner.md was kept" "UB1 update: a stale-hash pinned agent is not kept"
+notinlog ub1u "commands/start-ticket.md was kept" "UB1 update: a stale-hash command is not kept"
+inlog ub1u "yes — no managed file still says <fast-model-id> or <strong-model-id>" \
+  "UB1 update: check 1c is green afterwards"
+if grep -qF 'UB1-EDITED-BY-HAND' "$CH/commands/end-of-day.md" 2>/dev/null; then
+  fail "UB1 update: the hand-edited command is replaced with today's version"
+else
+  pass "UB1 update: the hand-edited command is replaced with today's version"
+fi
+yn "$(grep -qF 'UB1-EDITED-BY-HAND' "$CH/commands/end-of-day.md.bak" 2>/dev/null && echo 0 || echo 1)" \
+   "UB1 update: the user's copy is kept beside it as end-of-day.md.bak"
+inlog ub1u "commands/end-of-day.md.bak" "UB1 update: the summary names the .bak"
+
+# A second update has nothing left to replace: the replaced file is ours again.
+nokeys ub1u2; run_in "$R" update ub1u2
+notinlog ub1u2 "end-of-day.md.bak" "UB1 second update replaces nothing"
+yn "$(grep -qF 'UB1-EDITED-BY-HAND' "$CH/commands/end-of-day.md.bak" 2>/dev/null && echo 0 || echo 1)" \
+   "UB1 second update: the .bak is still there, unchanged"
+
+# A file replaced twice keeps BOTH of the user's copies: the second never overwrites
+# the first. Same for a directory unit (a skill), whose copies live in .playbook-backups/.
+yn "$([ -f "$CH/skills/tdd/SKILL.md" ] && echo 0 || echo 1)" "UB1 setup: skill:tdd is installed"
+printf '\nUB1-EDITED-SECOND\n' >> "$CH/commands/end-of-day.md"
+printf '\nUB1-SKILL-EDIT-FIRST\n' >> "$CH/skills/tdd/SKILL.md"
+nokeys ub1u3; run_in "$R" update ub1u3
+yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "UB1 third update exits 0 (rc=$RC)"
+yn "$(grep -qF 'UB1-EDITED-BY-HAND' "$CH/commands/end-of-day.md.bak" 2>/dev/null && \
+      ! grep -qF 'UB1-EDITED-SECOND' "$CH/commands/end-of-day.md.bak" 2>/dev/null && echo 0 || echo 1)" \
+   "UB1 third update: end-of-day.md.bak still holds the FIRST edit, not overwritten"
+yn "$(grep -qF 'UB1-EDITED-SECOND' "$CH/commands/end-of-day.md.bak.1" 2>/dev/null && echo 0 || echo 1)" \
+   "UB1 third update: the second edit is kept as end-of-day.md.bak.1"
+inlog ub1u3 "commands/end-of-day.md.bak.1" "UB1 third update: the summary names end-of-day.md.bak.1"
+yn "$(grep -qF 'UB1-SKILL-EDIT-FIRST' "$CH/.playbook-backups/tdd.bak/SKILL.md" 2>/dev/null && echo 0 || echo 1)" \
+   "UB1 third update: the edited skill is kept as .playbook-backups/tdd.bak"
+printf '\nUB1-SKILL-EDIT-SECOND\n' >> "$CH/skills/tdd/SKILL.md"
+nokeys ub1u4; run_in "$R" update ub1u4
+yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "UB1 fourth update exits 0 (rc=$RC)"
+yn "$(grep -qF 'UB1-SKILL-EDIT-FIRST' "$CH/.playbook-backups/tdd.bak/SKILL.md" 2>/dev/null && \
+      ! grep -qF 'UB1-SKILL-EDIT-SECOND' "$CH/.playbook-backups/tdd.bak/SKILL.md" 2>/dev/null && echo 0 || echo 1)" \
+   "UB1 fourth update: .playbook-backups/tdd.bak still holds the FIRST skill edit"
+yn "$(grep -qF 'UB1-SKILL-EDIT-SECOND' "$CH/.playbook-backups/tdd.bak.1/SKILL.md" 2>/dev/null && echo 0 || echo 1)" \
+   "UB1 fourth update: the second skill edit is kept as .playbook-backups/tdd.bak.1"
+inlog ub1u4 ".playbook-backups/tdd.bak.1" "UB1 fourth update: the summary names .playbook-backups/tdd.bak.1"
+UB1_SKILL_STRAYS=$(find "$CH/skills" -maxdepth 1 -name '*.bak*' 2>/dev/null | wc -l | tr -d ' ')
+yn "$([ "$UB1_SKILL_STRAYS" = "0" ] && echo 0 || echo 1)" \
+   "UB1 fourth update: no backup copy is left in skills/ ($UB1_SKILL_STRAYS found)"
+fi
+
 # ══════════════════════════════════════════════════════════════════════════
 # T1-T3 · issues #122 / #123 — what a DELETED tracker token means
 # ══════════════════════════════════════════════════════════════════════════
@@ -1856,9 +2140,9 @@ fi
 if want T1 || want T2; then
 banner "T1 · the github adapter grants @ticket-analyzer a shell"
 fresh_env t1; with_servers
-#       banner discover menu:5 tracker:1(github) back i · serena x2 · models x2
+#       banner discover menu:5 tracker:1(github) back i · serena x2
 #       memory x2 · pause x2 · y · owner · repo · tracker pause
-keys t1 '' '' '5' '1' '' 'i' '' '' '' '' '' '' '' '' 'y' 'octo' 'weekend-project' ''
+keys t1 '' '' '5' '1' '' 'i' '' '' '' '' '' '' 'y' 'octo' 'weekend-project' ''
 run install t1
 yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "exits 0 (rc=$RC)"
 T1TOOLS="$(sed -n '/^tools:/p' "$CH/agents/ticket-analyzer.md" 2>/dev/null)"
@@ -1871,7 +2155,26 @@ case "$T1TOOLS" in
   *"<tracker-"*) fail "no tracker placeholder left in its tools: line" ;;
   *)             pass "no tracker placeholder left in its tools: line" ;;
 esac
-inlog t1 "@ticket-analyzer gets Bash" "the installer says it granted the shell"
+inlog t1 "@ticket-analyzer, @project-surveyor and @poster get Bash" \
+         "the installer says it granted the shell, naming @poster"
+# #233: github posts through `gh`, so the write grant is the shell and the token goes.
+T1TW="$(tw_recorded)"
+yn "$([ "$T1TW" = "deleted" ] && echo 0 || echo 1)" \
+   "TW github records <tracker-write-tools> as a delete ($T1TW)"
+T1PT="$(tw_poster_tools t1)"
+printf '    (%s)\n' "$T1PT"
+case "$T1PT" in
+  *"<tracker-"*) fail "TW github: the poster's tools: line keeps no tracker placeholder" ;;
+  *)             pass "TW github: the poster's tools: line keeps no tracker placeholder" ;;
+esac
+case "$T1PT" in
+  *Bash*) pass "TW github: the poster's tools: line keeps the shell" ;;
+  *)      fail "TW github: the poster's tools: line keeps the shell ($T1PT)" ;;
+esac
+# T-TW: the installed @poster itself — it posts through `gh`, so the shell and nothing else.
+T1IT="$(tw_installed_tools)"
+yn "$([ "$T1IT" = "tools: Read, Write, Bash" ] && echo 0 || echo 1)" \
+   "T-TW github: the INSTALLED poster reads exactly 'tools: Read, Write, Bash' ($T1IT)"
 inlog t1 "every installed agent carries the tools its template declared" \
          "check 1b is GREEN on a correct github install"
 notinlog t1 "some agents are installed without a capability" "1b does not go red"
@@ -1919,6 +2222,26 @@ PYT2B
 chk $? "stripped Bash back out of the installed @ticket-analyzer"
 yn "$([ "$(t2audit github '')" != "0" ] && echo 0 || echo 1)" \
    "red once the shell grant is taken away again"
+# #233 · the write grant, both directions, over a poster filled from T1's answers.
+T2PD="$LOGS/tw-t2"
+rm -rf "$T2PD" && mkdir -p "$T2PD/agents" &&
+  cp "$LOGS/tw-t1/poster.md" "$T2PD/agents/poster.md"
+chk $? "TW a poster filled from T1's recorded answers"
+t2tw() {
+  "$PY" "$REPO/install-lib.py" audit-grants \
+    "$T2SPEC" "$REPO/templates/agents" "$T2PD/agents" "$1" "$2" \
+  | "$PY" -c 'import json,sys
+d = json.load(sys.stdin)
+na = "na" if "<tracker-write-tools>" in d["not_applicable"] else "owed"
+sys.stdout.buffer.write(("%s:%d" % (na, len(d["agents"]))).encode("utf-8"))'
+}
+T2G="$(t2tw github '')"
+yn "$([ "$T2G" = "na:0" ] && echo 0 || echo 1)" \
+   "TW github: the delete is not-applicable and the poster lost nothing ($T2G)"
+# local-markdown's route writes with Edit, so the same delete IS a lost grant there.
+T2L="$(t2tw local-markdown '')"
+yn "$([ "$T2L" = "owed:1" ] && echo 0 || echo 1)" \
+   "TW local-markdown: a deleted write grant turns 1b red ($T2L)"
 fi
 
 # ---------------------------------------------------------------- T3
@@ -1942,7 +2265,19 @@ assert t.count(old) == 1, "pre-#123 tools line not found"
 io.open(p, "w", encoding="utf-8", newline="").write(t.replace(old, new))
 PYT3A
 chk $? "planted the pre-#123 template in the clone"
-keys t3 '' '' '5' '1' '' 'i' '' '' '' '' '' '' '' '' 'y' 'octo' 'weekend-project' ''
+# T-TW: and a pre-#233 @poster, one with no write token, so the update has to COPY the
+# token in and then fill it from an answer nobody ever recorded.
+T3PTPL="$SANDBOX/t3/repo/templates/agents/poster.md"
+"$PY" - "$T3PTPL" <<'PYT3P'
+import io, re, sys
+p = sys.argv[1]
+t = io.open(p, encoding="utf-8", newline="").read()
+t, n = re.subn(r"(?m)^(tools:.*), <tracker-write-tools>", r"\1", t)
+assert n == 1, "poster write token not found on its tools: line"
+io.open(p, "w", encoding="utf-8", newline="").write(t)
+PYT3P
+chk $? "T-TW planted a pre-#233 poster template in the clone"
+keys t3 '' '' '5' '1' '' 'i' '' '' '' '' '' '' 'y' 'octo' 'weekend-project' ''
 run_in "$SANDBOX/t3/repo" install t3
 yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "the first install exits 0 (rc=$RC)"
 # Rewind the recording too. The pre-#123 installer never wrote an answer for the
@@ -1954,10 +2289,14 @@ m = json.load(open(p, encoding="utf-8"))
 ph = m["config"]["placeholders"]
 ph["values"].pop("<tracker-shell-tools>", None)
 ph["delete"] = [x for x in ph.get("delete", []) if x != "<tracker-shell-tools>"]
+# #233: nor for the write token, which is newer still.
+ph["values"].pop("<tracker-write-tools>", None)
+ph["delete"] = [x for x in ph["delete"] if x != "<tracker-write-tools>"]
 json.dump(m, open(p, "w", encoding="utf-8"), indent=2)
 PYT3
 chk $? "rewound the manifest to a pre-#123 recording"
 cp "$REPO/templates/agents/ticket-analyzer.md" "$T3TPL"
+cp "$REPO/templates/agents/poster.md" "$T3PTPL"
 nokeys t3u; run_in "$SANDBOX/t3/repo" update t3u
 yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "the update completes (rc=$RC)"
 T3TOOLS="$(sed -n '/^tools:/p' "$CH/agents/ticket-analyzer.md" 2>/dev/null)"
@@ -1971,6 +2310,16 @@ case "$T3TOOLS" in
   *)      fail "the update derives the shell grant from the recorded adapter ($T3TOOLS)" ;;
 esac
 notinlog t3u "no — these blanks were not filled in:" "check 1 stays green on the update"
+T3TW="$(tw_recorded)"
+yn "$([ "$T3TW" = "deleted" ] && echo 0 || echo 1)" \
+   "TW the update backfills <tracker-write-tools> as a delete on github ($T3TW)"
+T3IT="$(tw_installed_tools)"
+case "$T3IT" in
+  *"<tracker-write-tools>"*) fail "T-TW the update leaves no <tracker-write-tools> literal in the installed poster ($T3IT)" ;;
+  *)                         pass "T-TW the update leaves no <tracker-write-tools> literal in the installed poster" ;;
+esac
+yn "$([ "$T3IT" = "tools: Read, Write, Bash" ] && echo 0 || echo 1)" \
+   "T-TW the updated poster reads exactly 'tools: Read, Write, Bash' ($T3IT)"
 fi
 
 
@@ -1999,9 +2348,9 @@ assert t.count(old) == 1, "pre-#123 tools line not found"
 io.open(p, "w", encoding="utf-8", newline="").write(t.replace(old, new))
 PYT4
 chk $? "planted the pre-#123 template in the clone"
-#       banner discover menu:5 tracker:2(gitlab-shape) back i · serena x2 · models x2
+#       banner discover menu:5 tracker:2(gitlab-shape) back i · serena x2
 #       memory x2 · pause x2 · y · the shape warning's pause
-keys t4t '' '' '5' '2' '' 'i' '' '' '' '' '' '' '' '' 'y' ''
+keys t4t '' '' '5' '2' '' 'i' '' '' '' '' '' '' 'y' ''
 run_in "$SANDBOX/t4t/repo" install t4t
 yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "the first install exits 0 (rc=$RC)"
 yn "$(grep -qF 'tracker:gitlab-shape' "$CH/.playbook-install.json" && echo 0 || echo 1)" \
@@ -2069,7 +2418,7 @@ T5TPL="$SANDBOX/t5/repo/templates/agents/tester.md"
 T5AGENT="$CH/agents/tester.md"
 # The `e` preset is what installs @tester; its template declares both memory
 # tokens, so there is a memory grant in the installed file to lose.
-keys t5 '' '' 'e' '5' '4' '' 'i' '' '' '' '' '' '' '' '' 'y' "$SANDBOX/ws" ''
+keys t5 '' '' 'e' '5' '4' '' 'i' '' '' '' '' '' '' 'y' "$SANDBOX/ws" ''
 run_in "$SANDBOX/t5/repo" install t5
 yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "the first install exits 0 (rc=$RC)"
 yn "$([ -f "$T5AGENT" ] && echo 0 || echo 1)" "@tester is installed"
@@ -2179,7 +2528,7 @@ banner "T6 · the confirm preview and the plan that runs agree about a damaged a
 fresh_env t6p; with_servers; clone_repo "$SANDBOX/t6p/repo"
 T6TPL="$SANDBOX/t6p/repo/templates/agents/tester.md"
 T6AGENT="$CH/agents/tester.md"
-keys t6p '' '' 'e' '5' '4' '' 'i' '' '' '' '' '' '' '' '' 'y' "$SANDBOX/ws" ''
+keys t6p '' '' 'e' '5' '4' '' 'i' '' '' '' '' '' '' 'y' "$SANDBOX/ws" ''
 run_in "$SANDBOX/t6p/repo" install t6p
 yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "the first install exits 0 (rc=$RC)"
 yn "$([ -f "$T6AGENT" ] && echo 0 || echo 1)" "@tester is installed"
@@ -2220,7 +2569,7 @@ yn "$(cmp -s "$REPO/templates/agents/tester.md" "$T6TPL" && echo 0 || echo 1)" \
    "the clone's @tester template never moved (so the unit really is \`current\`)"
 # The remedy #127 tells these users to run: a plain interactive re-install, and the
 # consent screen is answered `y` so the preview can be held against what happened.
-keys t6p2 '' '' 'e' '5' '4' '' 'i' '' '' '' '' '' '' '' '' 'y' "$SANDBOX/ws" ''
+keys t6p2 '' '' 'e' '5' '4' '' 'i' '' '' '' '' '' '' 'y' "$SANDBOX/ws" ''
 run_in "$SANDBOX/t6p/repo" install t6p2
 yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "the re-run exits 0 (rc=$RC)"
 # THE assertion — which heading of the consent screen owns the damaged agent? The
@@ -2290,7 +2639,7 @@ banner "T7 · \`list\` calls a damaged agent outdated, and counts it in the upda
 fresh_env t7; with_servers; clone_repo "$SANDBOX/t7/repo"
 T7TPL="$SANDBOX/t7/repo/templates/agents/tester.md"
 T7AGENT="$CH/agents/tester.md"
-keys t7 '' '' 'e' '5' '4' '' 'i' '' '' '' '' '' '' '' '' 'y' "$SANDBOX/ws" ''
+keys t7 '' '' 'e' '5' '4' '' 'i' '' '' '' '' '' '' 'y' "$SANDBOX/ws" ''
 run_in "$SANDBOX/t7/repo" install t7
 yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "the install exits 0 (rc=$RC)"
 yn "$([ -f "$T7AGENT" ] && echo 0 || echo 1)" "@tester is installed"
@@ -2626,9 +2975,9 @@ SWJ="$(sed -n 1p "$SANDBOX/sw/markers.txt" 2>/dev/null)"
 SWL="$(sed -n 2p "$SANDBOX/sw/markers.txt" 2>/dev/null)"
 yn "$(grep -qF -- "$SWL" "$CH/tracker.md" 2>/dev/null && echo 0 || echo 1)" \
    "before the switch tracker.md is the local-markdown adapter"
-#       banner discover seeded-pause menu:5 tracker:3(jira) back i · serena x2 · models x2
+#       banner discover seeded-pause menu:5 tracker:3(jira) back i · serena x2
 #       memory x2 · pause x2 · y · jira fields x3 · tracker pause
-keys sw2 '' '' '' '5' '3' '' 'i' '' '' '' '' '' '' '' '' 'y' '' '' '' ''
+keys sw2 '' '' '' '5' '3' '' 'i' '' '' '' '' '' '' 'y' '' '' '' ''
 run install sw2
 yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "the second install exits 0 (rc=$RC)"
 yn "$(grep -qF -- "$SWJ" "$CH/tracker.md" 2>/dev/null && echo 0 || echo 1)" \
@@ -2643,6 +2992,17 @@ sys.stdout.write("    (recorded trackers: %s)\n" % (", ".join(trk) or "<none>"))
 sys.exit(0 if trk == ["tracker:jira"] else 1)
 PYSW2
 chk $? "the manifest records tracker:jira and nothing for local-markdown"
+# #233: an MCP route gets no write grant (the hook refuses every subagent MCP
+# write, so @poster hands its text back) — local-markdown's Edit does not carry over.
+SWTW="$(tw_recorded)"
+yn "$([ "$SWTW" = "deleted" ] && echo 0 || echo 1)" \
+   "TW jira records <tracker-write-tools> as a delete, not local-markdown's Edit ($SWTW)"
+SWPT="$(tw_poster_tools sw)"
+printf '    (%s)\n' "$SWPT"
+case "$SWPT" in
+  *"<tracker-"*|*Edit*) fail "TW jira: the poster's tools: line has no tracker placeholder and no Edit" ;;
+  *)                    pass "TW jira: the poster's tools: line has no tracker placeholder and no Edit" ;;
+esac
 fi
 
 # ---------------------------------------------------------------- SW2
@@ -2658,6 +3018,44 @@ yn "$(grep -qE 'tracker:[a-z-]+ — present but not installed' "$LOGS/sw2.out" &
 # Unticking plans nothing, so the seeded menu must not promise a removal.
 notinlog sw2 "Untick something to have it removed" "the seeded menu does not promise that unticking removes"
 inlog sw2 "Unticking leaves it installed" "the seeded menu says unticking leaves a unit installed"
+fi
+
+# ---------------------------------------------------------------- SW1 · T-TW on an MCP route
+# Catches (S7c-i T-TW): a write grant asked for, or filled, on a tracker read through
+# an MCP server. The hook refuses every subagent MCP write, so the token is deleted:
+# no prompt for write tool names, no to-do about it, and @poster carries only the READ
+# tools the user typed. SW1 above runs jira with NO server registered, which never
+# reaches the prompt branch at all — this one registers one, so the read prompt fires.
+if want SW1; then
+banner "SW1 · T-TW jira with a registered tracker server asks only for READ tools"
+fresh_env swm; with_servers
+"$PY" - "$HOME_DIR/.claude.json" <<'PYSWM'
+import json, sys
+p = sys.argv[1]
+d = json.load(open(p, encoding="utf-8"))
+d.setdefault("mcpServers", {})["jira"] = {"command": "jira-mcp"}
+json.dump(d, open(p, "w", encoding="utf-8"), indent=2)
+PYSWM
+chk $? "T-TW registered a jira MCP server"
+#       banner discover menu:5 tracker:3(jira) back i · serena x2 · memory x2
+#       tracker READ tools · pause x2 · y · jira fields x3 · tracker pause
+keys swm '' '' '5' '3' '' 'i' '' '' '' '' 'mcp__jira__getIssue' '' '' 'y' '' '' '' ''
+run install swm
+yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "T-TW the jira install exits 0 (rc=$RC)"
+inlog swm "found a tracker server (jira)" "T-TW the run took the registered-server branch"
+SWMP="$(grep -c 'Tracker tools that' "$LOGS/swm.out" 2>/dev/null)"
+yn "$([ "$SWMP" = "1" ] && echo 0 || echo 1)" \
+   "T-TW exactly one tracker tool-name prompt is asked, the READ one ($SWMP)"
+SWMN="$(grep -c 'type the names, comma-separated' "$LOGS/swm.out" 2>/dev/null)"
+yn "$([ "$SWMN" = "1" ] && echo 0 || echo 1)" \
+   "T-TW exactly one no-default tool-name prompt in the whole run ($SWMN)"
+notinboth swm "<tracker-write-tools>" "T-TW the run never names <tracker-write-tools> (no prompt, no to-do)"
+SWMTW="$(tw_recorded)"
+yn "$([ "$SWMTW" = "deleted" ] && echo 0 || echo 1)" \
+   "T-TW jira with a server records <tracker-write-tools> as a delete ($SWMTW)"
+SWMIT="$(tw_installed_tools)"
+yn "$([ "$SWMIT" = "tools: Read, Write, mcp__jira__getIssue" ] && echo 0 || echo 1)" \
+   "T-TW the INSTALLED poster carries only the typed READ tool — no write tool, no literal ($SWMIT)"
 fi
 
 # ══════════════════════════════════════════════════════════════════════════
@@ -2709,17 +3107,17 @@ fresh_env sw3; with_servers
 sw_markers "$SANDBOX/sw3/markers.txt"; chk $? "found a marker line unique to each adapter"
 SW3J="$(sed -n 1p "$SANDBOX/sw3/markers.txt" 2>/dev/null)"
 cp "$REPO/templates/trackers/local-markdown.md" "$CH/tracker.md"
-#       banner discover menu:5 tracker:4(local-markdown) back i · serena x2 · models x2
+#       banner discover menu:5 tracker:4(local-markdown) back i · serena x2
 #       memory x2 · pause x2 · adopt y · adopt pause · y · <workspace> · tracker pause
-keys sw3 '' '' '5' '4' '' 'i' '' '' '' '' '' '' '' '' 'y' '' 'y' "$SANDBOX/ws" ''
+keys sw3 '' '' '5' '4' '' 'i' '' '' '' '' '' '' 'y' '' 'y' "$SANDBOX/ws" ''
 run install sw3
 yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "the first install exits 0 (rc=$RC)"
 SW3S="$(sw_state)"
 yn "$([ "${SW3S%%|*}" = "tracker:local-markdown+adopted" ] && echo 0 || echo 1)" \
    "setup: the manifest records tracker:local-markdown as adopted ($SW3S)"
-#       banner discover seeded-pause menu:5 tracker:3(jira) back i · serena x2 · models x2
+#       banner discover seeded-pause menu:5 tracker:3(jira) back i · serena x2
 #       memory x2 · pause x2 · y · jira fields x3 · tracker pause
-keys sw3j '' '' '' '5' '3' '' 'i' '' '' '' '' '' '' '' '' 'y' '' '' '' ''
+keys sw3j '' '' '' '5' '3' '' 'i' '' '' '' '' '' '' 'y' '' '' '' ''
 run install sw3j
 yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "the switch exits 0 (rc=$RC)"
 yn "$(grep -qF -- "$SW3J" "$CH/tracker.md" 2>/dev/null && echo 0 || echo 1)" \
@@ -2744,9 +3142,9 @@ keys sw4 "${FULL[@]}"; run install sw4
 yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "the first install exits 0 (rc=$RC)"
 printf '\nSW4-EDITED-BY-HAND-AFTER-INSTALL\n' >> "$CH/tracker.md"
 SW4H="$("$PY" -c "import hashlib,sys;print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "$CH/tracker.md")"
-#       banner discover seeded-pause menu:5 tracker:3(jira) back i · serena x2 · models x2
+#       banner discover seeded-pause menu:5 tracker:3(jira) back i · serena x2
 #       memory x2 · pause x2 · y · jira fields x3 · tracker pause
-keys sw4j '' '' '' '5' '3' '' 'i' '' '' '' '' '' '' '' '' 'y' '' '' '' ''
+keys sw4j '' '' '' '5' '3' '' 'i' '' '' '' '' '' '' 'y' '' '' '' ''
 run install sw4j
 yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "the switch exits 0 (rc=$RC)"
 SW4S="$(sw_state)"
@@ -2833,9 +3231,9 @@ keys sw6 "${FULL[@]}"; run install sw6
 yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "the first install exits 0 (rc=$RC)"
 printf '\nSW6-EDITED-BY-HAND-AFTER-INSTALL\n' >> "$CH/tracker.md"
 SW6H="$("$PY" -c "import hashlib,sys;print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "$CH/tracker.md")"
-#       banner discover seeded-pause i · serena x2 · models x2 · memory x2 · pause x2
+#       banner discover seeded-pause i · serena x2 · memory x2 · pause x2
 #       y · tracker pause (<workspace> is already filled, so it is not asked)
-keys sw6r '' '' '' 'i' '' '' '' '' '' '' '' '' 'y' ''
+keys sw6r '' '' '' 'i' '' '' '' '' '' '' 'y' ''
 run install sw6r
 yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "the re-run exits 0 (rc=$RC)"
 inlog sw6r "Setting up your tracker" "the re-run reached the tracker stage"
@@ -2857,9 +3255,9 @@ banner "SW7 · a hand-copied tracker.md left alone is not filled or recorded"
 fresh_env sw7; with_servers
 cp "$REPO/templates/trackers/local-markdown.md" "$CH/tracker.md"
 SW7H="$("$PY" -c "import hashlib,sys;print(hashlib.sha256(open(sys.argv[1],'rb').read()).hexdigest())" "$CH/tracker.md")"
-#       banner discover menu:5 tracker:4(local-markdown) back i · serena x2 · models x2
+#       banner discover menu:5 tracker:4(local-markdown) back i · serena x2
 #       memory x2 · pause x2 · adopt n · adopt pause · y · <workspace> · tracker pause
-keys sw7 '' '' '5' '4' '' 'i' '' '' '' '' '' '' '' '' 'n' '' 'y' "$SANDBOX/ws" ''
+keys sw7 '' '' '5' '4' '' 'i' '' '' '' '' '' '' 'n' '' 'y' "$SANDBOX/ws" ''
 run install sw7
 yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "the install exits 0 (rc=$RC)"
 inlog sw7 "Files already here that this script did not install" "the adopt screen offered tracker.md"
@@ -2907,9 +3305,9 @@ SW8G="$(sw8_grants)"
 yn "$(case "$SW8G" in "read=deleted;shell=deleted;ta=tools:"*) echo 0;; *) echo 1;; esac)" \
    "setup: local-markdown recorded no tracker grants ($SW8G)"
 printf '\nSW8-EDITED-BY-HAND-AFTER-INSTALL\n' >> "$CH/tracker.md"
-#       banner discover seeded-pause menu:5 tracker:1(github) back i · serena x2 · models x2
+#       banner discover seeded-pause menu:5 tracker:1(github) back i · serena x2
 #       memory x2 · pause x2 · y · tracker pause
-keys sw8g '' '' '' '5' '1' '' 'i' '' '' '' '' '' '' '' '' 'y' ''
+keys sw8g '' '' '' '5' '1' '' 'i' '' '' '' '' '' '' 'y' ''
 run install sw8g
 yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "the switch exits 0 (rc=$RC)"
 inlog sw8g "so it was left alone and github is not set up" "the switch to github was skipped"
@@ -2919,9 +3317,9 @@ yn "$([ "$SW8N" = "$SW8G" ] && echo 0 || echo 1)" \
 notinlog sw8g "some agents are installed without a capability" \
          "the grant check does not call github's shell lost for a tracker that is not set up"
 #       the same edited tracker.md, now jira picked: an MCP-route adapter, no tracker MCP
-#       banner discover seeded-pause menu:5 tracker:3(jira) back i · serena x2 · models x2
+#       banner discover seeded-pause menu:5 tracker:3(jira) back i · serena x2
 #       memory x2 · pause x2 · y · tracker pause
-keys sw8j '' '' '' '5' '3' '' 'i' '' '' '' '' '' '' '' '' 'y' '' '' '' ''
+keys sw8j '' '' '' '5' '3' '' 'i' '' '' '' '' '' '' 'y' '' '' '' ''
 run install sw8j
 yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "the switch to jira exits 0 (rc=$RC)"
 inlog sw8j "so it was left alone and jira is not set up" "the switch to jira was skipped"
@@ -2931,9 +3329,9 @@ notinlog sw8j "No tracker MCP was found, so <tracker-read-tools> was removed fro
 #       a hand-copied local-markdown tracker.md, github picked, adoption declined
 fresh_env sw8f; with_servers
 cp "$REPO/templates/trackers/local-markdown.md" "$CH/tracker.md"
-#       banner discover menu:5 tracker:1(github) back i · serena x2 · models x2
+#       banner discover menu:5 tracker:1(github) back i · serena x2
 #       memory x2 · pause x2 · adopt n · adopt pause · y · tracker pause
-keys sw8f '' '' '5' '1' '' 'i' '' '' '' '' '' '' '' '' 'n' '' 'y' ''
+keys sw8f '' '' '5' '1' '' 'i' '' '' '' '' '' '' 'n' '' 'y' ''
 run install sw8f
 yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "the declined install exits 0 (rc=$RC)"
 inlog sw8f "so it was left alone and github is not set up" "the declined tracker is not set up"
@@ -2947,9 +3345,9 @@ notinlog sw8f "some agents are installed without a capability" \
 #       a hand-copied local-markdown tracker.md, jira picked, adoption declined
 fresh_env sw8k; with_servers
 cp "$REPO/templates/trackers/local-markdown.md" "$CH/tracker.md"
-#       banner discover menu:5 tracker:3(jira) back i · serena x2 · models x2
+#       banner discover menu:5 tracker:3(jira) back i · serena x2
 #       memory x2 · pause x2 · adopt n · adopt pause · y · tracker pause
-keys sw8k '' '' '5' '3' '' 'i' '' '' '' '' '' '' '' '' 'n' '' 'y' '' '' '' ''
+keys sw8k '' '' '5' '3' '' 'i' '' '' '' '' '' '' 'n' '' 'y' '' '' '' ''
 run install sw8k
 yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "the declined jira install exits 0 (rc=$RC)"
 inlog sw8k "so it was left alone and jira is not set up" "the declined jira tracker is not set up"
@@ -2958,9 +3356,9 @@ notinlog sw8k "No tracker MCP was found, so <tracker-read-tools> was removed fro
          "no to-do asks for a tracker MCP for a declined jira"
 #       a fresh jira install with no tracker MCP: the to-do stays
 fresh_env sw8n; with_servers
-#       banner discover menu:5 tracker:3(jira) back i · serena x2 · models x2
+#       banner discover menu:5 tracker:3(jira) back i · serena x2
 #       memory x2 · pause x2 · y · jira fields x3 · tracker pause
-keys sw8n '' '' '5' '3' '' 'i' '' '' '' '' '' '' '' '' 'y' '' '' '' ''
+keys sw8n '' '' '5' '3' '' 'i' '' '' '' '' '' '' 'y' '' '' '' ''
 run install sw8n
 yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "the jira install exits 0 (rc=$RC)"
 notinlog sw8n "is not set up" "setup: the jira install set the tracker up"
@@ -3066,7 +3464,7 @@ banner "ST3 · a tracker filled from its recorded answers that only changed line
 fresh_env st3; with_servers
 # Not a path: MSYS would rewrite a /c/... argv for python and the compare would miss.
 ST3M="st3-workspace-marker"
-ST3K=( "${FULL[@]}" ); ST3K[15]="$ST3M"
+ST3K=( "${FULL[@]}" ); ST3K[13]="$ST3M"
 keys st3 "${ST3K[@]}"; run install st3
 yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "the install exits 0 (rc=$RC)"
 inlog st3 "→ $ST3M" "the tracker stage filled a field with the marker answer"
@@ -3214,7 +3612,7 @@ PYST6
 }
 clone_repo "$ST6R" && echo "    (st6 clone made)"
 chk $? "made a clone to install from"
-ST6K=( "${FULL[@]}" ); ST6K[15]="$ST6M"
+ST6K=( "${FULL[@]}" ); ST6K[13]="$ST6M"
 keys st6 "${ST6K[@]}"; run_in "$ST6R" install st6
 yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "the install exits 0 (rc=$RC)"
 st6_exact; chk $? "setup: tracker.md carries the answer exactly"
@@ -3227,9 +3625,9 @@ yn "$(grep -qF 'ST6-TEMPLATE-MOVED-ONCE' "$CH/tracker.md" && echo 0 || echo 1)" 
 st6_exact; chk $? "after update, tracker.md is the template with the recorded answer, byte for byte"
 printf '\nST6-TEMPLATE-MOVED-TWICE\n' >> "$ST6T"
 chk $? "moved the clone's local-markdown template again"
-#       banner discover seeded-pause i · serena x2 · models x2 · memory x2 · pause x2
+#       banner discover seeded-pause i · serena x2 · memory x2 · pause x2
 #       y · <workspace> (Enter keeps the recorded answer) · tracker pause
-keys st6r '' '' '' 'i' '' '' '' '' '' '' '' '' 'y' '' ''
+keys st6r '' '' '' 'i' '' '' '' '' '' '' 'y' '' ''
 run_in "$ST6R" install st6r
 yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "the re-run exits 0 (rc=$RC)"
 inlog st6r "[Enter keeps $ST6M]" "the re-run offered the recorded answer"
@@ -3249,16 +3647,16 @@ import io, json, os, sys
 d = sys.argv[1]
 md = os.path.join(d, "agent.md")
 sr = os.path.join(d, "serena.md")
-io.open(md, "w", encoding="utf-8", newline="\n").write("---\nname: lf1\nmodel: <fast-model-id>\n---\nbody\n")
+io.open(md, "w", encoding="utf-8", newline="\n").write("---\nname: lf1\ntools: <memory-read-tools>\n---\nbody\n")
 io.open(sr, "w", encoding="utf-8", newline="\n").write("tools: mcp__serena__find_symbol\nline two\n")
-json.dump({"paths": [md], "values": {"<fast-model-id>": "lf1-model"}, "delete": []},
+json.dump({"paths": [md], "values": {"<memory-read-tools>": "mcp__lf1__read"}, "delete": []},
           open(os.path.join(d, "spec.json"), "w"))
 json.dump([sr], open(os.path.join(d, "paths.json"), "w"))
 PYLF1
 chk $? "wrote LF fixtures"
 "$PY" "$REPO/install-lib.py" apply-placeholders "$LF1D/spec.json" >/dev/null
 chk $? "apply-placeholders ran"
-yn "$(grep -qF 'model: lf1-model' "$LF1D/agent.md" && echo 0 || echo 1)" "the placeholder was filled"
+yn "$(grep -qF 'tools: mcp__lf1__read' "$LF1D/agent.md" && echo 0 || echo 1)" "the placeholder was filled"
 yn "$([ "$(tr -cd '\r' < "$LF1D/agent.md" | wc -c | tr -d ' ')" = "0" ] && echo 0 || echo 1)" \
    "the filled file has no CR bytes"
 "$PY" "$REPO/install-lib.py" serena-rewrite "$LF1D/paths.json" mcp__plugin_serena_serena__ >/dev/null
@@ -3267,6 +3665,83 @@ yn "$(grep -qF 'mcp__plugin_serena_serena__find_symbol' "$LF1D/serena.md" && ech
    "the prefix was rewritten"
 yn "$([ "$(tr -cd '\r' < "$LF1D/serena.md" | wc -c | tr -d ' ')" = "0" ] && echo 0 || echo 1)" \
    "the rewritten file has no CR bytes"
+fi
+
+# ---------------------------------------------------------------- DP1
+# Catches (T14): orchestrator-mode installed on its own, without the skills it loads.
+# It runs check-code before every code dispatch and sizes each dispatch from the
+# dispatch-weight ladder; check-code in turn hands the agent code-access. A missing
+# edge ships a skill that tells the session to load something that is not there.
+# The direct edges are pinned exactly, because a stray backticked skill name in either
+# file silently adds one (discover reads any backticked shipped-skill name as a need).
+# This is the same discover + resolve-deps pair install_stage_body runs on a selection.
+if want DP1; then
+banner "DP1 · installing orchestrator-mode alone pulls in what it loads"
+DP1D="$SCRATCH/dp1"
+rm -rf "$DP1D" && mkdir -p "$DP1D/ch" && \
+  ( cd "$REPO" && "$PY" install-lib.py discover templates "$DP1D/ch" ) > "$DP1D/units.json" 2> "$DP1D/discover.err"
+chk $? "DP1 discover ran (stderr in $DP1D/discover.err)"
+( cd "$REPO" && "$PY" install-lib.py resolve-deps "$DP1D/units.json" '["skill:orchestrator-mode"]' ) \
+  > "$DP1D/resolved.json" 2> "$DP1D/resolve.err"
+chk $? "DP1 resolve-deps ran (stderr in $DP1D/resolve.err)"
+while IFS='|' read -r verdict name; do
+  [ -n "$name" ] || continue
+  if [ "$verdict" = ok ]; then pass "DP1 $name"; else fail "DP1 $name"; fi
+done < <("$PY" - "$DP1D/units.json" "$DP1D/resolved.json" <<'PY'
+import json, sys
+def say(ok, name):
+    sys.stdout.buffer.write(("%s|%s\n" % ("ok" if ok else "no", name)).encode("utf-8"))
+try:
+    units = json.load(open(sys.argv[1], encoding="utf-8"))
+    selected = set(json.load(open(sys.argv[2], encoding="utf-8"))["selected"])
+except Exception as exc:
+    say(False, "units and resolved selection read as JSON (%s)" % exc)
+    sys.exit(0)
+for uid in ("skill:check-code", "skill:code-access", "skill:dispatch-weight"):
+    say(uid in selected, "orchestrator-mode alone pulls in %s" % uid)
+for uid, expect in (("skill:orchestrator-mode", ["agent:context-gatherer", "agent:git-operator", "agent:memory-writer",
+                                               "agent:planner", "agent:poster", "agent:repo-reviewer",
+                                               "agent:serena-lookup", "skill:check-code", "skill:code-access",
+                                               "skill:context-checkpoint", "skill:dispatch-weight", "skill:handoff",
+                                               "skill:research", "skill:to-spec", "skill:to-tickets"]),
+                    ("skill:check-code", ["skill:code-access"])):
+    got = sorted((units.get(uid) or {}).get("needs") or []) if uid in units else None
+    say(got == expect, "%s needs exactly %s (got %s)" % (uid, ", ".join(expect), got))
+PY
+)
+# T-DE (S7c-i): the agents a flow dispatches arrive with it. Above pins the direct
+# edges; this pins what the installer actually SELECTS for /start-ticket and for the
+# mode alone, so a flow never ships without @git-operator, @memory-writer or @poster.
+( cd "$REPO" && "$PY" install-lib.py resolve-deps "$DP1D/units.json" '["command:start-ticket"]' ) \
+  > "$DP1D/resolved-st.json" 2> "$DP1D/resolve-st.err"
+chk $? "T-DE resolve-deps ran for command:start-ticket (stderr in $DP1D/resolve-st.err)"
+while IFS='|' read -r verdict name; do
+  [ -n "$name" ] || continue
+  if [ "$verdict" = ok ]; then pass "$name"; else fail "$name"; fi
+done < <("$PY" - "$DP1D/resolved-st.json" "$DP1D/resolved.json" "$DP1D/units.json" <<'PYDE'
+import json, sys
+def say(ok, name):
+    sys.stdout.buffer.write(("%s|%s\n" % ("ok" if ok else "no", name)).encode("utf-8"))
+# Direct edges first: /start-ticket dispatches all three itself, so it must name them,
+# not lean on some other unit (dispatch-weight names them too) to drag them in.
+# orchestrator-mode's direct edges are pinned exactly above.
+try:
+    st = set((json.load(open(sys.argv[3], encoding="utf-8")).get("command:start-ticket") or {}).get("needs") or [])
+except Exception as exc:
+    st = set()
+    say(False, "T-DE units read as JSON (%s)" % exc)
+for agent in ("agent:git-operator", "agent:memory-writer", "agent:poster"):
+    say(agent in st, "T-DE command:start-ticket names %s itself" % agent)
+for path, uid in ((sys.argv[1], "command:start-ticket"), (sys.argv[2], "skill:orchestrator-mode")):
+    try:
+        sel = set(json.load(open(path, encoding="utf-8"))["selected"])
+    except Exception as exc:
+        say(False, "T-DE %s resolved selection reads as JSON (%s)" % (uid, exc))
+        continue
+    for agent in ("agent:git-operator", "agent:memory-writer", "agent:poster"):
+        say(agent in sel, "T-DE installing %s pulls in %s" % (uid, agent))
+PYDE
+)
 fi
 
 # ---------------------------------------------------------------- HL1
@@ -3360,7 +3835,7 @@ inlog ho1 "merged hook wiring" "HO1 control: a full install merges the hook wiri
 # and the closing screens must not talk about wiring that does not exist.
 fresh_env ho1a; with_servers
 keys ho1a '' '' '1' 'n' '' '2' 'n' '' '3' 'n' '1' '' '4' 'n' '' '6' 'n' '' '7' \
-          'i' 'later' '' '' '' '' '' '' '' '' 'y' '' '' '' ''
+          'i' 'later' '' '' '' '' '' '' 'y' '' '' '' ''
 run install ho1a
 yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "HO1 aligner-only install exits 0 (rc=$RC)"
 inlog ho1a "1 [x] aligner" "HO1 setup: item 1 of the agent list is aligner"
@@ -3712,9 +4187,9 @@ chk $? "renamed the tracker record to tracker:gone, an adapter this clone does n
 FX1S="$(sw_state)"
 yn "$([ "$FX1S" = "tracker:gone|gone" ] && echo 0 || echo 1)" \
    "setup: the manifest records only tracker:gone ($FX1S)"
-#       banner discover seeded-pause menu:5 tracker:3(jira) back i · serena x2 · models x2
+#       banner discover seeded-pause menu:5 tracker:3(jira) back i · serena x2
 #       memory x2 · pause x2 · y · jira fields x3 · tracker pause
-keys fx1j '' '' '' '5' '3' '' 'i' '' '' '' '' '' '' '' '' 'y' '' '' '' ''
+keys fx1j '' '' '' '5' '3' '' 'i' '' '' '' '' '' '' 'y' '' '' '' ''
 run install fx1j
 yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "the switch exits 0 (rc=$RC)"
 notinlog fx1j "Files already here that this script did not install" "tracker.md is not offered for adoption"
@@ -3735,9 +4210,9 @@ fi
 if want FX2; then
 banner "FX2 · the closing to-dos name only what is still to do"
 fresh_env fx2; with_servers
-#       banner discover menu:5 tracker:1(github) back i · serena x2 · models x2
+#       banner discover menu:5 tracker:1(github) back i · serena x2
 #       memory x2 · pause x2 · y · owner · repo · tracker pause
-keys fx2 '' '' '5' '1' '' 'i' '' '' '' '' '' '' '' '' 'y' 'octo' 'weekend-project' ''
+keys fx2 '' '' '5' '1' '' 'i' '' '' '' '' '' '' 'y' 'octo' 'weekend-project' ''
 run install fx2
 yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "the install exits 0 (rc=$RC)"
 # shellcheck disable=SC2088  # the literal ~ is the text being looked for
@@ -3782,9 +4257,9 @@ yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "the local-markdown install exits 0 
 inlog fx3 "Fill in <repo>" "an installed tracker.md with a blank keeps its fill-in to-do"
 fresh_env fx3f; with_servers
 printf '# my tracker\n\nRead an issue: gh issue view N --repo <repo>\n' > "$CH/tracker.md"
-#       banner discover menu:5 tracker:4(local-markdown) back i · serena x2 · models x2
+#       banner discover menu:5 tracker:4(local-markdown) back i · serena x2
 #       memory x2 · pause x2 · adopt n · adopt pause · y · <workspace> · tracker pause
-keys fx3f '' '' '5' '4' '' 'i' '' '' '' '' '' '' '' '' 'n' '' 'y' "$SANDBOX/ws" ''
+keys fx3f '' '' '5' '4' '' 'i' '' '' '' '' '' '' 'n' '' 'y' "$SANDBOX/ws" ''
 run install fx3f
 yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "the install beside a hand-written tracker.md exits 0 (rc=$RC)"
 inlog fx3f "Left alone. They stay yours" "setup: adopting the hand-written tracker.md was declined"
@@ -4119,10 +4594,10 @@ fi
 # machine's real repos.
 
 # A fresh install that answers C at the Serena step: FULL with C as the route.
-CFULL=( '' '' '5' '4' '' 'i' 'C' '' '' '' '' '' '' '' 'y' "$SANDBOX/ws" '' )
+CFULL=( '' '' '5' '4' '' 'i' 'C' '' '' '' '' '' 'y' "$SANDBOX/ws" '' )
 # A seeded re-run (the SW6 shape): banner discover seeded-pause i · serena C, pause ·
-# models x2 · memory x2 · pause x2 · y · tracker pause
-CRERUN=( '' '' '' 'i' 'C' '' '' '' '' '' '' '' 'y' '' )
+# memory x2 · pause x2 · y · tracker pause
+CRERUN=( '' '' '' 'i' 'C' '' '' '' '' '' 'y' '' )
 
 # rc_env NAME [REPO...] — fresh_env with both pillars, plus a fixture folder holding a
 # clone of the installer (with a .git, so discovery must skip it by path) and one git
@@ -4657,7 +5132,7 @@ for uid, rec in sorted(m["units"].items()):
 PY
 }
 rc_env rc6a alpha
-keys rc6a '' '' '5' '4' '' 'i' 'A' '' '' '' '' '' '' '' 'y' "$SANDBOX/ws" ''; run_c install rc6a
+keys rc6a '' '' '5' '4' '' 'i' 'A' '' '' '' '' '' 'y' "$SANDBOX/ws" ''; run_c install rc6a
 yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "the route A recommended install exits 0 (rc=$RC)"
 rc6_check "A recommended" A
 verdicts < <(rc6_route_scan A "" "A recommended")
@@ -4670,7 +5145,7 @@ verdicts < <(rc6_route_scan B "$RC6ED" "A -> B")
 yn "$([ -n "$RC6ED" ] && cmp -s "$RC6ED" "$SANDBOX/rc6ab-edited.md" && echo 0 || echo 1)" \
    "RC6 A -> B: the agent edited by hand keeps the edit"
 rc_env rc6e alpha
-keys rc6e '' '' 'e' '5' '4' '' 'i' 'A' '' '' '' '' '' '' '' 'y' "$SANDBOX/ws" ''; run_c install rc6e
+keys rc6e '' '' 'e' '5' '4' '' 'i' 'A' '' '' '' '' '' 'y' "$SANDBOX/ws" ''; run_c install rc6e
 yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "the route A everything install exits 0 (rc=$RC)"
 rc6_check "A everything" A
 rc_env rc6c alpha

@@ -87,7 +87,7 @@ class Tree:
         argv += list(extra)
         e = {k: v for k, v in os.environ.items()
              if k not in ("PLAYBOOK_CONTEXT_WINDOW", "WORKSPACE_HANDOFFS_ROOT",
-                          "CLAUDE_CONFIG_DIR")}
+                          "CLAUDE_CONFIG_DIR", "CLAUDE_CODE_SESSION_ID")}
         e.update(env or {})
         p = subprocess.run(argv, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                            env=e, cwd=self.root)
@@ -119,7 +119,8 @@ def parse(p):
           "fields are not %s in order: %r" % (" ".join(FIELDS), out))
     for k in ("occupancy", "limit", "threshold"):
         check(got[k].isdigit(), "%s=%r is not an integer" % (k, got[k]))
-    check(got["verdict"] in ("continue", "recommend-handoff"), "verdict=%r" % got["verdict"])
+    check(got["verdict"] in ("continue", "recommend-handoff", "unmeasured"),
+          "verdict=%r" % got["verdict"])
     return got
 
 
@@ -135,74 +136,109 @@ def with_tree(fn):
 
 
 # ---------------------------------------------------------------- fail-open
+def unmeasured(p):
+    got = parse(p)
+    check(got["verdict"] == "unmeasured", "a failed check read as %r" % got["verdict"])
+
+
 @case
 @with_tree
 def missing_transcript_fails_open(t):
-    got = parse(t.run())
-    check(got["verdict"] == "continue", "verdict %r" % got["verdict"])
+    unmeasured(t.run())
 
 
 @case
 @with_tree
 def malformed_last_line_fails_open(t):
     t.transcript([user(), assistant(900000), '{"type": "assistant", "message": {'])
-    got = parse(t.run())
-    check(got["verdict"] == "continue", "a malformed line read as %r" % got["verdict"])
+    unmeasured(t.run())
 
 
 @case
 @with_tree
 def no_assistant_turn_fails_open(t):
     t.transcript([user(), user("again")])
-    got = parse(t.run())
-    check(got["verdict"] == "continue", "verdict %r" % got["verdict"])
+    unmeasured(t.run())
 
 
 @case
 @with_tree
-def unwritable_log_dir_fails_open(t):
+def log_failure_keeps_the_verdict(t):
     t.transcript([user(), assistant(900000)])
     blocker = os.path.join(t.root, "not-a-dir")
     with open(blocker, "wb") as fh:
         fh.write(b"x")
     p = t.run("--log-dir", blocker, log_dir=False)
     got = parse(p)
-    check(got["verdict"] == "continue", "an unwritable log still read as %r" % got["verdict"])
+    check(got["verdict"] == "recommend-handoff",
+          "an unwritable log turned the verdict into %r" % got["verdict"])
+    check(b"cannot write the log" in p.stderr, "stderr %r" % p.stderr[:300])
 
 
 @case
 @with_tree
 def non_integer_window_fails_open(t):
     t.transcript([user(), assistant(900000)])
-    got = parse(t.run(env={"PLAYBOOK_CONTEXT_WINDOW": "200k"}))
-    check(got["verdict"] == "continue", "a window of 200k read as %r" % got["verdict"])
+    unmeasured(t.run(env={"PLAYBOOK_CONTEXT_WINDOW": "200k"}))
 
 
 @case
 @with_tree
 def non_positive_window_fails_open(t):
     t.transcript([user(), assistant(900000)])
-    got = parse(t.run("--window", "0"))
-    check(got["verdict"] == "continue", "a window of 0 read as %r" % got["verdict"])
+    unmeasured(t.run("--window", "0"))
 
 
 @case
 @with_tree
 def unknown_flag_fails_open(t):
     t.transcript([user(), assistant(900000)])
-    got = parse(t.run("--no-such-flag", "x"))
-    check(got["verdict"] == "continue", "an unknown flag read as %r" % got["verdict"])
+    unmeasured(t.run("--no-such-flag", "x"))
 
 
 @case
 @with_tree
 def scratchpad_too_short_fails_open(t):
     t.transcript([user(), assistant(900000)])
-    got = parse(t.run(scratchpad="scratchpad"))
-    check(got["verdict"] == "continue", "verdict %r" % got["verdict"])
+    unmeasured(t.run(scratchpad="scratchpad"))
 
 
 # ---------------------------------------------------------------- which transcript
+def _numbered_pad(t):
+    """A scratchpad whose parent folders name neither the project nor the session."""
+    return os.path.join(t.root, "Temp", "claude", "s", "101010101010", "scratchpad")
+
+
+@case
+@with_tree
+def session_from_env_session_id(t):
+    t.transcript([user(), assistant(250000)])
+    got = parse(t.run("--window", "200000", scratchpad=_numbered_pad(t),
+                      env={"CLAUDE_CODE_SESSION_ID": SID}))
+    check(got["occupancy"] == "250000", "occupancy %r" % got["occupancy"])
+    check(got["verdict"] == "recommend-handoff", "verdict %r" % got["verdict"])
+
+
+@case
+@with_tree
+def env_session_without_a_transcript_reads_no_other(t):
+    t.transcript([user(), assistant(990000)], sid="ffffffff-0000-0000-0000-000000000000")
+    got = parse(t.run(scratchpad=_numbered_pad(t), env={"CLAUDE_CODE_SESSION_ID": SID}))
+    check(got["occupancy"] == "0", "read %r — another session's" % got["occupancy"])
+    check(got["verdict"] == "unmeasured", "verdict %r" % got["verdict"])
+
+
+@case
+@with_tree
+def env_session_in_two_projects_is_unmeasured(t):
+    t.transcript([user(), assistant(1000)])
+    d = os.path.join(t.projects, "C--work-other")
+    os.makedirs(d)
+    with open(os.path.join(d, SID + ".jsonl"), "wb") as fh:
+        fh.write((assistant(990000) + "\n").encode("utf-8"))
+    p = t.run(scratchpad=_numbered_pad(t), env={"CLAUDE_CODE_SESSION_ID": SID})
+    unmeasured(p)
+    check(b"2 transcripts" in p.stderr, "stderr %r" % p.stderr[:300])
 @case
 @with_tree
 def session_from_windows_scratchpad(t):
@@ -342,7 +378,17 @@ def log_row_on_failure(t):
     parse(t.run())
     rows = t.log_rows()
     check(len(rows) == 1, "%d log rows on a failed check" % len(rows))
-    check(rows[0][8] == "continue" and rows[0][9] != "", "row %r carries no error" % rows[0])
+    check(rows[0][8] == "unmeasured" and rows[0][9] != "", "row %r carries no error" % rows[0])
+
+
+@case
+@with_tree
+def missing_log_folder_is_created(t):
+    t.transcript([user(), assistant(900000)])
+    deep = os.path.join(t.root, "ws", ".claude", "handoffs")
+    got = parse(t.run("--log-dir", deep, log_dir=False))
+    check(got["verdict"] == "recommend-handoff", "verdict %r" % got["verdict"])
+    check(len(t.log_rows(deep)) == 1, "no row in the created folder")
 
 
 @case

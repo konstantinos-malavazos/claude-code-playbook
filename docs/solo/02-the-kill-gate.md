@@ -127,15 +127,17 @@ actually changes the odds is **structure**.
 [`templates/agents/pitch-judge.md`](../../templates/agents/pitch-judge.md) is a separate
 agent that reads the record and returns its own independent verdict. It runs **once,
 automatically**, as part of the gate. It is not an appeals court you get to invoke, so
-there is no reprieve-shopping.
+there is no reprieve-shopping. The one time it does not run is when a hard kill has already
+fired: the verdict is KILL, and nothing is left to judge.
 
 **It receives a case file, never a transcript.** This is the part worth understanding,
 because the obvious design fails. A relabelled conversation gives itself away in about two
 lines: one side asks every question, one side says *"let me go and search."* Work out who
 is who, and the judge is back to deferring to you. So there is no dialogue at all. The case
 file holds the six questions with their settled answers, the two search reports, and the two
-verdicts labelled only **Verdict 1** and **Verdict 2**, in random order. There is nothing to
-infer from, because there is no asker and no answerer.
+verdicts labelled only **Verdict 1** and **Verdict 2**, in random order, plus the park trigger
+when either one is park. There is nothing to infer from, because there is no asker and no
+answerer.
 
 **It counts in both directions.** It confirms when you and the agent both said build. It
 **breaks the tie when you disagreed**. That is where it earns its keep, and it is not rare.
@@ -167,6 +169,9 @@ The test is not about time.
 
 No trigger means **kill**, said plainly and recorded with its reason.
 
+**The trigger is asked for before the judge runs**, whenever either verdict is park, and the
+case file carries it. Otherwise the judge would be weighing a park with nothing to test.
+
 **What makes that strict rule liveable is that a kill is not a deletion.** It is a recorded
 no. Have the idea again in a year, find the entry, read why past-you said no, and disagree
 with better information if you want to. Nothing is thrown away. That removes the pressure
@@ -186,7 +191,9 @@ One file, four kinds of entry.
 | **Built** | One line, pointing at the repo. |
 
 `/pitch` reads it at the start, so it can tell you when you are re-having an idea you
-already killed. It writes the entry when the verdict lands.
+already killed. When the verdict lands it drafts the entry, and a light writer puts it in:
+it replaces that idea's unjudged or parked entry, or appends a new one. Where the file sits in
+a git repo, committing that edit is yours.
 
 **Where it lives is your choice. It has two required properties: private, and backed up
 with history.** Pick a path once and give it to the skill.
@@ -194,15 +201,8 @@ with history.** Pick a path once and give it to the skill.
 | Option | Private | Backed up | History | |
 |---|---|---|---|---|
 | **Cloud-synced folder** — Drive, Dropbox, OneDrive | yes | yes | cloud versioning only | The easy default. Not real version control, but enough. |
-| **A private git repo** | yes | yes | yes | All three properties. See the upgrade below. |
+| **A private git repo** | yes | yes | yes | All three properties. |
 | **A second disk** | yes | no | no | Neither offsite nor history. The laptop and the record die together. |
-
-**Free upgrade if you pick the private git repo:** the ideas become issues rather than
-lines in a file. The tracker adapter you already installed works on it as-is, so you get
-dates, search and history for no new machinery. See
-[`templates/trackers/`](../../templates/trackers/README.md). This is not required. Demanding
-a repo before you are allowed to write an idea down is friction at the exact moment the
-gate is meant to be free.
 
 ### It must not go in `~/.claude/`
 
@@ -236,9 +236,13 @@ Two concrete dangers and one category error:
    the agent writes the CASE FOR KILLING, then commits to ITS verdict
            │                                     (before it hears yours)
            ▼
-   you give yours ──►  CASE FILE  ──►  pitch-judge   weighs only, no dialogue,
-                       no transcript                 verdicts labelled 1 and 2
-           │                                         in random order
+   you give yours (either verdict park? name the trigger now)
+           │
+           ▼
+         CASE FILE  ──►  pitch-judge                 weighs only, no dialogue,
+         no transcript                               verdicts labelled 1 and 2
+           │             (not run when a hard        in random order
+           │              kill already fired)
            ▼
    ┌───────┴────────────────────────┐
    │  any hard kill fired?          │──► YES ──► KILL. No appeal, by anyone.
