@@ -5460,6 +5460,428 @@ yn "$(cmp -s "$CH/serena-repos.json" "$SANDBOX/rc9c/map-1.json" && echo 0 || ech
    "RC9c serena-wire with nothing new leaves the map byte-identical"
 fi
 
+# ══════════════════════════════════════════════════════════════════════════
+# AD1-AD6 · an adopted file is compared with what this clone ships
+# ══════════════════════════════════════════════════════════════════════════
+
+# ad_commit DIR MSG - commit the clone, so older versions are in its history.
+ad_commit() {
+  git -C "$1" add .gitattributes install.sh install-lib.py templates && \
+  git -C "$1" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false commit -qm "$2" >/dev/null
+}
+
+# ad_rec UID - "adopted=<value> wrote=<value>" from the manifest record.
+ad_rec() {
+  "$PY" - "$CH/.playbook-install.json" "$1" <<'PYAD'
+import json, sys
+r = json.load(open(sys.argv[1], encoding="utf-8"))["units"].get(sys.argv[2]) or {}
+sys.stdout.buffer.write(("adopted=%s wrote=%s" % (r.get("adopted"), r.get("wrote"))).encode("utf-8"))
+PYAD
+}
+
+# ad_state LOG STATE UID NAME - the `list` row for UID says STATE.
+ad_state() { if grep -qE "$2 +$3" "$LOGS/$1.out"; then pass "$4"; else fail "$4"; fi; }
+
+# ad_same A B NAME - two files, or two folders, hold the same bytes.
+ad_same() { diff -r "$1" "$2" >/dev/null 2>&1; chk $? "$3"; }
+
+# The keystrokes of a first install that adopts what is already there (section 8's).
+AD_KEYS=( '' '' '5' '4' '' 'i' '' '' '' '' '' '' 'y' '' 'y' "$SANDBOX/ws" '' )
+
+# ---------------------------------------------------------------- AD1
+# Catches: an adopted older copy recorded as the bytes this installer wrote, so `list`
+# calls it current and `update` skips it, or replaces it with no copy kept.
+if want AD1; then
+banner "AD1 · an adopted older version is outdated; update replaces it and keeps the old copy"
+fresh_env ad1; with_servers; R="$SANDBOX/ad1/repo"; clone_repo "$R"
+cp "$REPO/.gitattributes" "$R/"
+AD1V1="$SANDBOX/ad1/v1"
+mkdir -p "$CH/commands" "$CH/skills" "$AD1V1"
+if printf 'AD1 second file\n' > "$R/templates/skills/diagnose/notes.md" && \
+   git -C "$R" init -q && ad_commit "$R" v1 && \
+   cp "$R/templates/commands/end-of-day.md" "$CH/commands/end-of-day.md" && \
+   cp "$R/templates/commands/end-of-day.md" "$AD1V1/end-of-day.md" && \
+   cp -R "$R/templates/skills/diagnose" "$CH/skills/diagnose" && \
+   cp -R "$R/templates/skills/diagnose" "$AD1V1/diagnose" && \
+   cp "$R/templates/trackers/local-markdown.md" "$CH/tracker.md" && \
+   printf '\nAD1-V2-MARKER\n' >> "$R/templates/commands/end-of-day.md" && \
+   printf '\nAD1-V2-MARKER\n' >> "$R/templates/skills/diagnose/SKILL.md" && \
+   printf '\nAD1-V2-MARKER\n' >> "$R/templates/trackers/local-markdown.md" && \
+   ad_commit "$R" v2; then
+  pass "AD1 setup: v1 copied in by hand, v2 committed"
+else
+  fail "AD1 setup: v1 copied in by hand, v2 committed"
+fi
+keys ad1 "${AD_KEYS[@]}"; run_in "$R" install ad1
+yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "AD1 the adopting install exits 0 (rc=$RC)"
+ad_same "$AD1V1/end-of-day.md" "$CH/commands/end-of-day.md" "AD1 adoption leaves the command as it was"
+ad_same "$AD1V1/diagnose" "$CH/skills/diagnose" "AD1 adoption leaves the skill folder as it was"
+nokeys ad1l; run_in "$R" list ad1l
+ad_state ad1l outdated command:end-of-day "AD1 list says the adopted command is outdated"
+ad_state ad1l outdated skill:diagnose "AD1 list says the adopted skill is outdated"
+ad_state ad1l outdated tracker:local-markdown "AD1 list says the adopted, filled-in-by-the-run tracker is outdated"
+nokeys ad1u; run_in "$R" update ad1u
+yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "AD1 update exits 0 (rc=$RC)"
+yn "$(grep -qF 'AD1-V2-MARKER' "$CH/commands/end-of-day.md" && echo 0 || echo 1)" "AD1 update writes v2 of the command"
+yn "$(grep -qF 'AD1-V2-MARKER' "$CH/skills/diagnose/SKILL.md" && echo 0 || echo 1)" "AD1 update writes v2 of the skill"
+ad_same "$AD1V1/end-of-day.md" "$CH/commands/end-of-day.md.bak" "AD1 the command's old copy is kept as .bak"
+ad_same "$AD1V1/diagnose" "$CH/.playbook-backups/diagnose.bak" "AD1 the skill's old copy is kept under .playbook-backups"
+yn "$([ ! -e "$CH/skills/diagnose.bak" ] && echo 0 || echo 1)" "AD1 no copy of the skill is left in skills/"
+inlog ad1u "command:end-of-day — adopted, and it differed from this version; your copy is kept as" \
+  "AD1 the summary says why the command was replaced"
+yn "$(grep -qF 'AD1-V2-MARKER' "$CH/tracker.md" && grep -qF -- "$SANDBOX/ws" "$CH/tracker.md" && echo 0 || echo 1)" \
+   "AD1 update writes v2 of the tracker with the recorded values"
+notinlog ad1u "this run did not write it, so its blanks were not checked" \
+  "AD1 the replaced tracker's blanks are checked"
+nokeys ad1l2; run_in "$R" list ad1l2
+ad_state ad1l2 current command:end-of-day "AD1 list then says the command is current"
+ad_state ad1l2 current skill:diagnose "AD1 list then says the skill is current"
+yn "$([ "$(ad_rec command:end-of-day)" = "adopted=True wrote=True" ] && echo 0 || echo 1)" \
+   "AD1 the replaced command stays adopted and is marked as written ($(ad_rec command:end-of-day))"
+# A later template change: the file is now one this installer wrote, so no second copy.
+if printf '\nAD1-V3-MARKER\n' >> "$R/templates/commands/end-of-day.md" && ad_commit "$R" v3; then
+  pass "AD1 setup: committed v3"
+else
+  fail "AD1 setup: committed v3"
+fi
+nokeys ad1u2; run_in "$R" update ad1u2
+yn "$(grep -qF 'AD1-V3-MARKER' "$CH/commands/end-of-day.md" && echo 0 || echo 1)" "AD1 a second update writes v3"
+yn "$([ ! -e "$CH/commands/end-of-day.md.bak.1" ] && [ ! -e "$CH/.playbook-backups/diagnose.bak.1" ] \
+        && [ ! -e "$CH/tracker.md.bak.1" ] && echo 0 || echo 1)" "AD1 a second update makes no second backup"
+keys ad1r '' 'y'; run_in "$R" remove ad1r
+yn "$([ -f "$CH/commands/end-of-day.md" ] && [ -f "$CH/skills/diagnose/SKILL.md" ] && echo 0 || echo 1)" \
+   "AD1 remove keeps both adopted files"
+fi
+
+# ---------------------------------------------------------------- AD2
+# Catches: a hand-edited or filled-in adopted file overwritten with no copy kept, and a
+# record written before the fix staying `current` for good.
+if want AD2; then
+banner "AD2 · adopted files that were edited, filled in, or recorded before the fix"
+fresh_env ad2; with_servers; R="$SANDBOX/ad2/repo"; clone_repo "$R"
+cp "$REPO/.gitattributes" "$R/"
+AD2K="$SANDBOX/ad2/keep"
+mkdir -p "$CH/commands" "$AD2K"
+if git -C "$R" init -q && ad_commit "$R" v1 && \
+   cp "$R/templates/commands/end-of-day.md" "$CH/commands/end-of-day.md" && \
+   printf '\nAD2-HAND-EDIT\n' >> "$CH/commands/end-of-day.md" && \
+   cp "$CH/commands/end-of-day.md" "$AD2K/end-of-day.md" && \
+   cp "$R/templates/hooks/repo-allowlist.sample" "$CH/repo-allowlist" && \
+   printf 'github.com/you/ad2-project    yes    yes\n' >> "$CH/repo-allowlist" && \
+   cp "$CH/repo-allowlist" "$AD2K/repo-allowlist" && \
+   cp "$R/templates/trackers/local-markdown.md" "$CH/tracker.md" && \
+   printf '\nAD2-TRACKER-EDIT\n' >> "$CH/tracker.md"; then
+  pass "AD2 setup: committed v1 and hand-copied three changed files"
+else
+  fail "AD2 setup: committed v1 and hand-copied three changed files"
+fi
+keys ad2 "${AD_KEYS[@]}"; run_in "$R" install ad2
+yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "AD2 the adopting install exits 0 (rc=$RC)"
+cp "$CH/tracker.md" "$AD2K/tracker.md" && cp "$CH/commands/fix-ticket.md" "$AD2K/fix-ticket.md"
+chk $? "AD2 setup: saved the installed tracker.md and fix-ticket.md"
+nokeys ad2l; run_in "$R" list ad2l
+ad_state ad2l edited command:end-of-day "AD2 list says the hand-edited command is edited"
+ad_state ad2l edited support:repo-allowlist "AD2 list says the filled-in allowlist is edited"
+ad_state ad2l edited tracker:local-markdown "AD2 list says the hand-edited tracker is edited"
+# An install re-run that also switches tracker (SW4's keystrokes): nothing adopted moves.
+keys ad2j '' '' '' '5' '3' '' 'i' '' '' '' '' '' '' 'y' '' '' '' ''
+run_in "$R" install ad2j
+yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "AD2 the re-run exits 0 (rc=$RC)"
+ad_same "$AD2K/end-of-day.md" "$CH/commands/end-of-day.md" "AD2 an install re-run leaves the hand-edited command"
+ad_same "$AD2K/tracker.md" "$CH/tracker.md" "AD2 a tracker switch leaves the hand-edited adopted tracker.md"
+inlog ad2j "LEFT ALONE — adopted files that differ from this version" "AD2 the confirm screen lists them as left alone"
+inlog ad2j "command:end-of-day — adopted, and it differs from this version" "AD2 the summary says why it was left alone"
+nokeys ad2u; run_in "$R" update ad2u
+yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "AD2 update exits 0 (rc=$RC)"
+yn "$(grep -qF 'AD2-HAND-EDIT' "$CH/commands/end-of-day.md" && echo 1 || echo 0)" "AD2 update replaces the hand-edited command"
+ad_same "$AD2K/end-of-day.md" "$CH/commands/end-of-day.md.bak" "AD2 the hand-edited command is kept as .bak"
+ad_same "$AD2K/repo-allowlist" "$CH/repo-allowlist" "AD2 update leaves the filled-in allowlist"
+ad_same "$AD2K/tracker.md" "$CH/tracker.md" "AD2 update leaves the hand-edited tracker.md"
+# v2 changes the allowlist template and a command. fix-ticket's record is then put in the
+# shape the bug left: adopted, hash of the old bytes on disk, the current template's
+# source_hash, and no "wrote".
+if printf '# AD2-V2-ALLOWLIST\n' >> "$R/templates/hooks/repo-allowlist.sample" && \
+   printf '\nAD2-V2-MARKER\n' >> "$R/templates/commands/fix-ticket.md" && \
+   ad_commit "$R" v2; then
+  pass "AD2 setup: committed v2"
+else
+  fail "AD2 setup: committed v2"
+fi
+"$PY" - "$R/install-lib.py" "$R/templates" "$CH" "$CH/.playbook-install.json" <<'PYAD2'
+import importlib.util, json, sys
+sys.dont_write_bytecode = True
+spec = importlib.util.spec_from_file_location("pblib", sys.argv[1])
+pblib = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(pblib)
+unit = pblib.discover(sys.argv[2], sys.argv[3])["command:fix-ticket"]
+m = json.load(open(sys.argv[4], encoding="utf-8"))
+m["units"]["command:fix-ticket"] = {"kind": unit["kind"], "dest": unit["dest"], "adopted": True,
+                                    "hash": pblib.hash_path(unit["dest"]),
+                                    "source_hash": unit["source_hash"]}
+with open(sys.argv[4], "w", encoding="utf-8") as fh:
+    json.dump(m, fh, indent=2, sort_keys=True)
+    fh.write("\n")
+PYAD2
+chk $? "AD2 setup: planted a pre-fix adopted record for command:fix-ticket"
+nokeys ad2l2; run_in "$R" list ad2l2
+ad_state ad2l2 outdated command:fix-ticket "AD2 list says the pre-fix record is outdated"
+ad_state ad2l2 edited support:repo-allowlist "AD2 list still says the allowlist is edited after its template changed"
+nokeys ad2u2; run_in "$R" update ad2u2
+ad_same "$AD2K/repo-allowlist" "$CH/repo-allowlist" "AD2 a changed allowlist template does not overwrite the entries"
+yn "$([ ! -e "$CH/repo-allowlist.bak" ] && echo 0 || echo 1)" "AD2 no backup is made of the allowlist"
+yn "$(grep -qF 'AD2-V2-MARKER' "$CH/commands/fix-ticket.md" && echo 0 || echo 1)" "AD2 update heals the pre-fix record"
+ad_same "$AD2K/fix-ticket.md" "$CH/commands/fix-ticket.md.bak" "AD2 the healed command's old copy is kept as .bak"
+yn "$([ "$(ad_rec command:fix-ticket)" = "adopted=True wrote=True" ] && echo 0 || echo 1)" \
+   "AD2 the healed record stays adopted and is marked as written ($(ad_rec command:fix-ticket))"
+fi
+
+# ---------------------------------------------------------------- AD3
+# Catches: the adoption screen promising a replacement only on a later template change
+# for a file the next update replaces, or marking a file that is filled with this run's
+# own answers as different.
+# ad_screen LOG UID WORDS NAME - the adoption screen's row for UID says WORDS.
+ad_screen() { if grep -qE "^ +$2 +$3 " "$LOGS/$1.out"; then pass "$4"; else fail "$4"; fi; }
+
+if want AD3; then
+banner "AD3 · the adoption screen says how each file differs from this version"
+fresh_env ad3; with_servers; R="$SANDBOX/ad3/repo"; clone_repo "$R"
+cp "$REPO/.gitattributes" "$R/"
+git -C "$R" init -q && ad_commit "$R" v1
+chk $? "AD3 setup: committed v1"
+# A real install first, on route A so the Serena tools are renamed. Without its manifest
+# every file it wrote is foreign, and filled with the answers the next run gives again.
+keys ad3f '' '' '5' '4' '' 'i' 'a' '' '' '' '' '' 'y' "$SANDBOX/ws" ''
+run_in "$R" install ad3f
+yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "AD3 the first install exits 0 (rc=$RC)"
+yn "$(grep -qE '^tools:.*mcp__forgetful__.*mcp__plugin_serena_serena__' "$CH/agents/context-gatherer.md" && echo 0 || echo 1)" \
+   "AD3 control: the agent's tools line was renamed and filled"
+if rm "$CH/.playbook-install.json" && \
+   printf '\nAD3-HAND-EDIT\n' >> "$CH/commands/fix-ticket.md" && \
+   printf 'github.com/you/ad3-project    yes    yes\n' >> "$CH/repo-allowlist" && \
+   printf '\nAD3-V2-MARKER\n' >> "$R/templates/commands/end-of-day.md" && \
+   ad_commit "$R" v2; then
+  pass "AD3 setup: one file edited, one filled in, one template moved on, no manifest"
+else
+  fail "AD3 setup: one file edited, one filled in, one template moved on, no manifest"
+fi
+keys ad3 '' '' '5' '4' '' 'i' 'a' '' '' '' '' '' 'y' '' 'y' "$SANDBOX/ws" ''
+run_in "$R" install ad3
+yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "AD3 the adopting install exits 0 (rc=$RC)"
+ad_screen ad3 command:resume-ticket "same as this version" "AD3 an untouched command shows as the same"
+ad_screen ad3 agent:context-gatherer "same as this version" "AD3 an agent filled with this run's answers shows as the same"
+ad_screen ad3 skill:memory-schema "same as this version" "AD3 the memory skill swapped for this run shows as the same"
+ad_screen ad3 command:end-of-day "DIFFERS: an older version" "AD3 an older copy shows as an older version"
+ad_screen ad3 command:fix-ticket "DIFFERS: not a version this clone knows" "AD3 a hand-edited command shows as unknown"
+ad_screen ad3 support:repo-allowlist "yours to fill in: never replaced" "AD3 a filled-in allowlist shows as yours"
+inlog ad3 "nothing changes on disk right now" "AD3 the screen still says nothing changes now"
+inlog ad3 "the next ./install.sh update replaces each file marked DIFFERS" "AD3 the screen says update replaces the differing files"
+inlog ad3 ".playbook-backups/ for a skill" "AD3 the screen says where a skill folder's copy goes"
+notinlog ad3 "WILL" "AD3 the screen no longer promises a replacement only on a template change"
+
+# Route C: the wiring the screen compares with comes from this run's repo map.
+rc_env ad3c alpha
+chk $? "AD3 setup: a fixture folder with git repo alpha, and a clone of the installer"
+keys ad3cf "${CFULL[@]}"; run_c install ad3cf
+yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "AD3 the first route C install exits 0 (rc=$RC)"
+yn "$(grep -qF 'mcp__serena-alpha__' "$CH/agents/context-gatherer.md" && echo 0 || echo 1)" \
+   "AD3 control: the agent was wired for alpha"
+rm "$CH/.playbook-install.json"
+chk $? "AD3 setup: dropped the route C manifest"
+keys ad3c '' '' '5' '4' '' 'i' 'C' '' '' '' '' '' 'y' '' 'y' "$SANDBOX/ws" ''
+run_c install ad3c
+yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "AD3 the adopting route C install exits 0 (rc=$RC)"
+ad_screen ad3c agent:context-gatherer "same as this version" "AD3 a route C wired agent shows as the same"
+fi
+
+# ---------------------------------------------------------------- AD4
+# Catches: the Forgetful swap moving its variant over a memory-schema SKILL.md that holds
+# the user's own content, after the screen said "never replaced"; and the line after a yes
+# counting the never-replaced files as kept up to date.
+if want AD4; then
+banner "AD4 · the Forgetful swap never touches a memory-schema this installer did not write"
+AD4K="$SANDBOX/ad4-mine"
+# ad4_plant SRC - put a copy of the folder SRC where the skill is installed.
+ad4_plant() { rm -rf "$CH/skills/memory-schema" && mkdir -p "$CH/skills" && cp -R "$1" "$CH/skills/memory-schema"; }
+rm -rf "$AD4K" && cp -R "$REPO/templates/skills/memory-schema" "$AD4K" && \
+  printf '\nAD4-MY-OWN-SCHEMA\n' >> "$AD4K/SKILL.md"
+chk $? "AD4 setup: a hand-copied memory-schema folder with a line of the user's own"
+
+# Adoption accepted, then an update. Each run starts from the same folder, so the second
+# case does not depend on the first.
+fresh_env ad4a; with_servers; mkdir -p "$CH/commands"
+ad4_plant "$AD4K" && cp "$REPO/templates/commands/end-of-day.md" "$CH/commands/end-of-day.md"
+chk $? "AD4 setup: planted the filled-in skill and an untouched command"
+keys ad4a "${AD_KEYS[@]}"; run install ad4a
+yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "AD4 the adopting install exits 0 (rc=$RC)"
+ad_screen ad4a skill:memory-schema "yours to fill in: never replaced" "AD4 the screen says the filled-in skill is never replaced"
+ad_same "$AD4K" "$CH/skills/memory-schema" "AD4 adopting leaves the filled-in skill as it was"
+inlog ad4a "1 file(s) will be kept up to date from now on" "AD4 the line after a yes counts only the file an update can replace"
+notinlog ad4a "2 file(s) will be kept up to date from now on" "AD4 the line after a yes does not count the filled-in skill"
+ad4_plant "$AD4K"; chk $? "AD4 setup: the same folder again, before the update"
+nokeys ad4au; run update ad4au
+yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "AD4 update after adopting exits 0 (rc=$RC)"
+ad_same "$AD4K" "$CH/skills/memory-schema" "AD4 update leaves the adopted, filled-in skill as it was"
+
+# Adoption declined, then an update.
+fresh_env ad4d; with_servers
+ad4_plant "$AD4K"; chk $? "AD4 setup: planted the filled-in skill again"
+keys ad4d '' '' '5' '4' '' 'i' '' '' '' '' '' '' 'n' '' 'y' "$SANDBOX/ws" ''; run install ad4d
+yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "AD4 the declining install exits 0 (rc=$RC)"
+inlog ad4d "skill:memory-schema — present but not installed by this script" "AD4 control: the adoption was declined"
+ad_same "$AD4K" "$CH/skills/memory-schema" "AD4 declining leaves the filled-in skill as it was"
+ad4_plant "$AD4K"; chk $? "AD4 setup: the same folder again, before the update"
+nokeys ad4du; run update ad4du
+yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "AD4 update after declining exits 0 (rc=$RC)"
+ad_same "$AD4K" "$CH/skills/memory-schema" "AD4 update leaves the declined skill as it was"
+
+# An unmodified stub: untouched by the run that adopts it, swapped by the next update. Then
+# the same record, with the user's own content on disk.
+fresh_env ad4s; with_servers
+ad4_plant "$REPO/templates/skills/memory-schema"; chk $? "AD4 setup: planted the unmodified stub"
+keys ad4s "${AD_KEYS[@]}"; run install ad4s
+yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "AD4 the stub-adopting install exits 0 (rc=$RC)"
+ad_same "$REPO/templates/skills/memory-schema" "$CH/skills/memory-schema" "AD4 adopting an unmodified stub changes nothing on disk"
+nokeys ad4su; run update ad4su
+yn "$(grep -qF 'Memory schema — Forgetful' "$CH/skills/memory-schema/SKILL.md" \
+      && [ ! -e "$CH/skills/memory-schema/forgetful.SKILL.md" ] && echo 0 || echo 1)" \
+   "AD4 the next update loads the Forgetful variant over an unmodified stub"
+ad4_plant "$AD4K"; chk $? "AD4 setup: the user's content over a skill this installer wrote"
+nokeys ad4se; run update ad4se
+yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "AD4 update over an edited skill exits 0 (rc=$RC)"
+ad_same "$AD4K" "$CH/skills/memory-schema" "AD4 update leaves an edited skill as it was"
+fi
+
+# ad_raw UID - the whole manifest record, as one line of sorted JSON.
+ad_raw() {
+  "$PY" - "$CH/.playbook-install.json" "$1" <<'PYADR'
+import json, sys
+r = json.load(open(sys.argv[1], encoding="utf-8"))["units"].get(sys.argv[2])
+sys.stdout.buffer.write(json.dumps(r, sort_keys=True).encode("utf-8"))
+PYADR
+}
+
+# ad_titled LOG TITLE - the paths the confirm screen lists under the title TITLE.
+ad_titled() { awk -v t="  $2" 'index($0, t) == 1 { on = 1; next } /^[[:space:]]*$/ { on = 0 } on' "$LOGS/$1.out"; }
+
+# ad_no_bak DIR - make DIR/cp, which refuses every .bak destination, and put DIR in the
+# form a PATH entry needs (no drive colon) in AD_SHIM.
+ad_no_bak() {
+  # shellcheck disable=SC2016
+  mkdir -p "$1" && \
+  printf '#!/usr/bin/env bash\nfor a in "$@"; do last="$a"; done\ncase "$last" in\n  *.bak|*.bak.[0-9]*) echo "AD-CP-REFUSED $last" >&2; exit 1 ;;\nesac\nexec "%s" "$@"\n' \
+    "$(command -v cp)" > "$1/cp" && \
+  chmod +x "$1/cp" || return 1
+  AD_SHIM="$1"
+  if command -v cygpath >/dev/null 2>&1; then AD_SHIM="$(cygpath -u "$1")"; fi
+}
+
+# ---------------------------------------------------------------- AD5
+# Catches: a tracker switch replacing an adopted, older tracker.md with no copy kept, under
+# a title that says this installer wrote it; and a switch whose copy could not be saved
+# recording, filling or granting tools for an adapter that is not on disk.
+if want AD5; then
+banner "AD5 · a tracker switch keeps a copy of an adopted, older tracker.md"
+fresh_env ad5; with_servers; R="$SANDBOX/ad5/repo"; clone_repo "$R"
+cp "$REPO/.gitattributes" "$R/"
+AD5K="$SANDBOX/ad5/keep"; mkdir -p "$AD5K"
+if git -C "$R" init -q && ad_commit "$R" v1 && \
+   cp "$R/templates/trackers/local-markdown.md" "$CH/tracker.md" && \
+   printf '\nAD5-V2-MARKER\n' >> "$R/templates/trackers/local-markdown.md" && \
+   ad_commit "$R" v2; then
+  pass "AD5 setup: v1 of the tracker copied in by hand, v2 committed"
+else
+  fail "AD5 setup: v1 of the tracker copied in by hand, v2 committed"
+fi
+keys ad5 "${AD_KEYS[@]}"; run_in "$R" install ad5
+yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "AD5 the adopting install exits 0 (rc=$RC)"
+AD5R="$(ad_raw tracker:local-markdown)"
+yn "$([ "$(ad_rec tracker:local-markdown)" = "adopted=True wrote=None" ] && echo 0 || echo 1)" \
+   "AD5 setup: the tracker is adopted and not marked as written ($(ad_rec tracker:local-markdown))"
+cp "$CH/tracker.md" "$AD5K/tracker.md" && cp "$CH/agents/ticket-analyzer.md" "$AD5K/ticket-analyzer.md"
+chk $? "AD5 setup: saved the installed tracker.md and ticket-analyzer.md"
+
+# The switch to github, first with a cp that cannot make the copy.
+#       banner discover seeded-pause menu:5 tracker:1(github) back i · serena x2
+#       memory x2 · pause x2 · y · owner · repo · tracker pause
+AD5KEYS=( '' '' '' '5' '1' '' 'i' '' '' '' '' '' '' 'y' 'octo' 'weekend-project' '' )
+ad_no_bak "$SANDBOX/ad5/shim"; chk $? "AD5 setup: a cp that refuses every .bak"
+keys ad5f "${AD5KEYS[@]}"; PATH="$AD_SHIM:$PATH" run_in "$R" install ad5f
+yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "AD5 a failed copy does not stop the switch run (rc=$RC)"
+yn "$(ad_titled ad5f 'REPLACED — adopted files that differ from this version' | grep -qF 'tracker.md' && echo 0 || echo 1)" \
+   "AD5 the confirm screen lists tracker.md as an adopted file that is replaced"
+yn "$(ad_titled ad5f 'UPDATED — this installer wrote these before' | grep -qF 'tracker.md' && echo 1 || echo 0)" \
+   "AD5 the confirm screen does not say this installer wrote tracker.md"
+yn "$([ "$(grep -c 'AD-CP-REFUSED' "$LOGS/ad5f.err")" = "1" ] && echo 0 || echo 1)" \
+   "AD5 the switch tried to keep a copy of tracker.md, and cp refused it"
+ad_same "$AD5K/tracker.md" "$CH/tracker.md" "AD5 no copy, no switch: tracker.md is as it was"
+yn "$([ "$(ad_raw tracker:local-markdown)" = "$AD5R" ] && echo 0 || echo 1)" \
+   "AD5 no copy, no switch: the tracker's record is untouched"
+yn "$([ "$(sw_state)" = "tracker:local-markdown+adopted|local-markdown" ] && echo 0 || echo 1)" \
+   "AD5 no copy, no switch: github is recorded nowhere ($(sw_state))"
+ad_same "$AD5K/ticket-analyzer.md" "$CH/agents/ticket-analyzer.md" \
+  "AD5 no copy, no switch: @ticket-analyzer keeps the recorded tracker's tools"
+inlog ad5f "no copy of tracker.md could be saved, so it was left alone and github is not set up" \
+  "AD5 the run says why github is not set up"
+inlog ad5f "this run did not write it, so its blanks were not checked" "AD5 the kept tracker's blanks are not checked"
+
+keys ad5g "${AD5KEYS[@]}"; run_in "$R" install ad5g
+yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "AD5 the switch exits 0 (rc=$RC)"
+yn "$(grep -qF 'octo/weekend-project' "$CH/tracker.md" && echo 0 || echo 1)" \
+   "AD5 tracker.md now carries the github adapter, filled in"
+ad_same "$AD5K/tracker.md" "$CH/tracker.md.bak" "AD5 the adopted, older tracker.md is kept as .bak"
+inlog ad5g "tracker:github — adopted, and it differed from this version; your copy is kept as" \
+  "AD5 the summary names the kept copy"
+yn "$([ "$(sw_state)" = "tracker:github+adopted|github" ] && echo 0 || echo 1)" \
+   "AD5 the manifest records github, still adopted ($(sw_state))"
+yn "$(cmp -s "$AD5K/ticket-analyzer.md" "$CH/agents/ticket-analyzer.md" && echo 1 || echo 0)" \
+   "AD5 control: a switch that happens does change @ticket-analyzer's tools"
+fi
+
+# ---------------------------------------------------------------- AD6
+# Catches: an update overwriting an adopted file or folder whose copy could not be saved,
+# or recording it as written by this installer, so the next update keeps no copy either.
+if want AD6; then
+banner "AD6 · an adopted file whose copy cannot be saved is not replaced"
+fresh_env ad6; with_servers; R="$SANDBOX/ad6/repo"; clone_repo "$R"
+cp "$REPO/.gitattributes" "$R/"
+AD6K="$SANDBOX/ad6/v1"; mkdir -p "$CH/commands" "$CH/skills" "$AD6K"
+if git -C "$R" init -q && ad_commit "$R" v1 && \
+   cp "$R/templates/commands/end-of-day.md" "$CH/commands/end-of-day.md" && \
+   cp "$R/templates/commands/end-of-day.md" "$AD6K/end-of-day.md" && \
+   cp -R "$R/templates/skills/diagnose" "$CH/skills/diagnose" && \
+   cp -R "$R/templates/skills/diagnose" "$AD6K/diagnose" && \
+   printf '\nAD6-V2-MARKER\n' >> "$R/templates/commands/end-of-day.md" && \
+   printf '\nAD6-V2-MARKER\n' >> "$R/templates/skills/diagnose/SKILL.md" && \
+   ad_commit "$R" v2; then
+  pass "AD6 setup: v1 copied in by hand, v2 committed"
+else
+  fail "AD6 setup: v1 copied in by hand, v2 committed"
+fi
+keys ad6 "${AD_KEYS[@]}"; run_in "$R" install ad6
+yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "AD6 the adopting install exits 0 (rc=$RC)"
+AD6C="$(ad_raw command:end-of-day)"; AD6S="$(ad_raw skill:diagnose)"
+yn "$([ "$(ad_rec command:end-of-day)|$(ad_rec skill:diagnose)" = "adopted=True wrote=None|adopted=True wrote=None" ] && echo 0 || echo 1)" \
+   "AD6 setup: both are adopted and not marked as written"
+ad_no_bak "$SANDBOX/ad6/shim"; chk $? "AD6 setup: a cp that refuses every .bak"
+nokeys ad6f; PATH="$AD_SHIM:$PATH" run_in "$R" update ad6f
+yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "AD6 a failed copy does not stop the update (rc=$RC)"
+yn "$([ "$(grep -c 'AD-CP-REFUSED' "$LOGS/ad6f.err")" = "2" ] && echo 0 || echo 1)" \
+   "AD6 cp was refused twice, so both cases ran the failed-copy branch"
+ad_same "$AD6K/end-of-day.md" "$CH/commands/end-of-day.md" "AD6 no copy, no replace: the adopted command is as it was"
+ad_same "$AD6K/diagnose" "$CH/skills/diagnose" "AD6 no copy, no replace: the adopted skill folder is as it was"
+yn "$([ "$(ad_raw command:end-of-day)" = "$AD6C" ] && echo 0 || echo 1)" "AD6 the command's record is untouched"
+yn "$([ "$(ad_raw skill:diagnose)" = "$AD6S" ] && echo 0 || echo 1)" "AD6 the skill's record is untouched"
+for u in command:end-of-day skill:diagnose; do
+  inlog ad6f "$u — adopted, and it differed from this version; its copy could not be saved, so it was not replaced" \
+    "AD6 the summary says $u was not replaced"
+done
+nokeys ad6u; run_in "$R" update ad6u
+ad_same "$AD6K/end-of-day.md" "$CH/commands/end-of-day.md.bak" "AD6 once cp works, the command's old copy is kept"
+ad_same "$AD6K/diagnose" "$CH/.playbook-backups/diagnose.bak" "AD6 once cp works, the skill's old copy is kept"
+yn "$(grep -qF 'AD6-V2-MARKER' "$CH/commands/end-of-day.md" && grep -qF 'AD6-V2-MARKER' "$CH/skills/diagnose/SKILL.md" && echo 0 || echo 1)" \
+   "AD6 once cp works, both are brought to v2"
+fi
+
 close_section
 printf '\n--- time per section (whole seconds, run order)\n'
 for _row in ${SECTION_ROWS[@]+"${SECTION_ROWS[@]}"}; do printf '  %s\n' "$_row"; done

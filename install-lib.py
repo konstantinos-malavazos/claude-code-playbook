@@ -1822,7 +1822,8 @@ def _as_installed(files, unit, config):
 def _matches_a_shipped_version(unit, dest, config=None):
     """An installed unit equal, modulo CRLF, to a committed version of its template
     is stale, not edited. Each candidate is compared raw first, then as the answers
-    recorded in `config` would have rewritten and filled it."""
+    recorded in `config` would have rewritten and filled it. The current template is
+    tried both ways before the history, so an up-to-date filled file spawns no git."""
     src = unit["src"]
     is_dir = os.path.isdir(src)
     try:
@@ -1832,16 +1833,16 @@ def _matches_a_shipped_version(unit, dest, config=None):
         return None
     if _lf_digest(tpl_files, is_dir) == got:
         return "template"
+    filled = _as_installed(tpl_files, unit, config)
+    if filled is not None and _lf_digest(filled, is_dir) == got:
+        return "template"
     seen = []
     for files in _shipped_versions(src):
         if _lf_digest(files, is_dir) == got:
             return "older"
         seen.append(files)
-    filled = _as_installed(tpl_files, unit, config)
     if filled is None:
         return None
-    if _lf_digest(filled, is_dir) == got:
-        return "template"
     for files in seen:
         older = _as_installed(files, unit, config)
         if older is not None and _lf_digest(older, is_dir) == got:
@@ -1972,10 +1973,20 @@ def _unchanged_since_install(rec, dest):
                         hashlib.sha256(lf.replace(b"\n", b"\r\n")).hexdigest())
 
 
+def _written_hash(rec):
+    """The recorded hash, when it is of bytes this installer wrote or checked; else None.
+    Adoption records the user's own bytes, so an adopted record has no trusted hash, and
+    its content is compared, until a later run has written the file or found it equal to
+    the template and marked it "wrote"."""
+    if rec.get("adopted") and not rec.get("wrote"):
+        return None
+    return rec.get("hash")
+
+
 def plan_install(units, manifest, selected, spec=None, serena=None, replace_edited=False):
     """Decide, per selected unit, what an install run may actually do to it.
 
-    Ten actions. Three of them write a file and one deletes one:
+    Twelve actions. Four of them write a file and one deletes one:
       * install        — nothing there yet
       * upgrade        — there, and still byte-identical to what we last wrote,
                          or equal to a version this clone shipped, or written by a
@@ -1988,6 +1999,13 @@ def plan_install(units, manifest, selected, spec=None, serena=None, replace_edit
       * skip-edited    — the same on an install re-run, or for a file the user is
                          MEANT to fill in (see _filled_in_by_user), or one written by
                          an exclusive sibling. Left alone. Reported.
+      * replace-adopted — adopted, not yet written by us, and an older version of ours,
+                         or (on an update) no version of ours and not a file the user
+                         fills in. Replaced, with the same .bak as replace-edited.
+                         Also an older version adopted under an exclusive sibling that
+                         this run switches away from.
+      * skip-adopted   — adopted, not yet written by us, matching no version, and not
+                         replaced. Left alone. Reported.
       * skip-foreign   — there, and no record of us putting it there. Left alone.
       * orphan         — recorded, this clone no longer ships it, and still on disk.
                          Reported only.
@@ -2006,6 +2024,10 @@ def plan_install(units, manifest, selected, spec=None, serena=None, replace_edit
     the installer itself asked for, on every update. Only `update` replaces: an install
     re-run (a Serena route switch, a tracker switch) shows the user a confirm screen
     about a different change and keeps their edit, as it always has.
+
+    An adopted record's hash is of the user's bytes, not of anything we wrote, so it is
+    not trusted until the record carries "wrote" (see _written_hash). Until then the file
+    is compared with the shipped versions on every run.
 
     `replace_edited` is True on `update` only. Every caller in install.sh passes the
     run's mode, so the confirm preview and the run plan from the same arguments.
@@ -2064,9 +2086,13 @@ def plan_install(units, manifest, selected, spec=None, serena=None, replace_edit
                 # No record for this uid, but a recorded sibling wrote this file, so
                 # it is ours: judged by the sibling's record, never offered for adoption.
                 srec = recorded[sib[0]]
-                if (current == srec.get("hash")
-                        or (sib[0] in units
-                            and _matches_a_shipped_version(units[sib[0]], dest, config))):
+                shipped = None
+                if current != _written_hash(srec) and sib[0] in units:
+                    shipped = _matches_a_shipped_version(units[sib[0]], dest, config)
+                if shipped == "older" and _written_hash(srec) is None:
+                    # Adopted and never written since, as below: keep a copy.
+                    action = "replace-adopted"
+                elif shipped or current == _written_hash(srec):
                     action = "upgrade"
                 else:
                     action = "skip-edited"
@@ -2077,8 +2103,11 @@ def plan_install(units, manifest, selected, spec=None, serena=None, replace_edit
                 # the unit from removal. Adopting silently would instead let a later remove
                 # delete work this script never wrote.
                 action = "skip-foreign"
-        elif current != rec.get("hash"):
+        elif current != _written_hash(rec):
             shipped = _matches_a_shipped_version(unit, dest, config)
+            # Adopted and never written since: the bytes are the user's, so replacing
+            # them keeps a copy even when they are an older version of ours.
+            theirs = _written_hash(rec) is None
             if shipped == "template":
                 # A hook that differs from the template only by CRLF is rewritten:
                 # its shebang line does not run on Linux or macOS. So is the library
@@ -2088,11 +2117,11 @@ def plan_install(units, manifest, selected, spec=None, serena=None, replace_edit
                 else:
                     action = "current"
             elif shipped == "older":
-                action = "upgrade"
+                action = "replace-adopted" if theirs else "upgrade"
             elif replace_edited and not _filled_in_by_user(uid, unit):
-                action = "replace-edited"
+                action = "replace-adopted" if theirs else "replace-edited"
             else:
-                action = "skip-edited"
+                action = "skip-adopted" if theirs else "skip-edited"
         elif rec.get("source_hash") == unit["source_hash"]:
             action = "current"
             # ...unless the file lost a grant we have an answer for. The template
@@ -2120,7 +2149,8 @@ def plan_install(units, manifest, selected, spec=None, serena=None, replace_edit
     # An exclusive unit that writes its destination replaces the unshipped record
     # there, so that record is not reported as still installed.
     claimed = {os.path.normcase(os.path.normpath(r[4])) for r in rows
-               if r[0] in ("install", "upgrade") and (units.get(r[1]) or {}).get("exclusive")}
+               if r[0] in ("install", "upgrade", "replace-adopted")
+               and (units.get(r[1]) or {}).get("exclusive")}
     rows = [r for r in rows
             if not (r[0] == "orphan" and os.path.normcase(os.path.normpath(r[4])) in claimed)]
     # A retired hook not planned above: recorded but not selected, or a hand copy.
@@ -2151,9 +2181,12 @@ def plan_state(manifest, units, spec=None):
         dest = rec.get("dest")
         current = hash_path(dest) if dest else None
         unit = units.get(uid)
+        # A unit no longer shipped has nothing to compare an adopted file with, so its
+        # recorded hash is all there is, and an untouched one still reads `orphaned`.
+        expected = _written_hash(rec) if unit is not None else rec.get("hash")
         if current is None:
             state = "missing"
-        elif current != rec.get("hash"):
+        elif current != expected:
             if unit is None:
                 state = "edited"
             else:
@@ -2195,6 +2228,35 @@ def plan_state(manifest, units, spec=None):
     for uid in sorted(units):
         if uid not in recorded and not exclusive_siblings(units, uid, recorded):
             rows.append(("available", uid, units[uid]["kind"]))
+    return rows
+
+
+def adopt_state(units, manifest, foreign, spec, serena, memory, wiring):
+    """(uid, dest, state) for each (uid, dest) in `foreign`, the files adoption would record.
+
+    state: same (the current template, raw or as this run fills it), older (a committed
+    version), yours (matches nothing and is filled in by the user), differs (matches
+    nothing). The answers are this run's, not the ones on record: the screen is shown
+    before anything is recorded."""
+    spec = spec or {}
+    config = dict(manifest.get("config") or {})
+    config["placeholders"] = {"values": spec.get("values") or {},
+                              "delete": spec.get("delete") or []}
+    config["serena_prefix"], config["serena_route"] = serena
+    config["serena_wiring"] = wiring
+    config["memory"] = memory
+    rows = []
+    for uid, dest in foreign:
+        shipped = _matches_a_shipped_version(units[uid], dest, config)
+        if shipped == "template":
+            state = "same"
+        elif shipped == "older":
+            state = "older"
+        elif _filled_in_by_user(uid, units[uid]):
+            state = "yours"
+        else:
+            state = "differs"
+        rows.append((uid, dest, state))
     return rows
 
 
@@ -2315,6 +2377,16 @@ def main(argv):
         # and the check has nothing to find.
         spec = load_json(a[2]) if len(a) > 2 else None
         tsv(plan_state(load_json(a[0]), json.loads(read(a[1])), spec))
+    elif cmd == "adopt-state":
+        # units, manifest, foreign.txt (uid TAB dest), placeholder spec, prefix, route,
+        # memory.json, then route C's wiring from the sources serena_wire_run takes: the
+        # recorded snapshot, else the repo map and profiles.json. Writes no file.
+        wiring = None
+        if a[5] == "C":
+            wiring = load_json(a[7]) if os.path.exists(a[7]) else serena_wiring(a[8], a[9])
+        foreign = [line.split("\t", 1) for line in read(a[2]).splitlines() if line]
+        tsv(adopt_state(json.loads(read(a[0])), load_json(a[1]), foreign,
+                        load_json(a[3]), (a[4], a[5]), load_json(a[6]), wiring))
     elif cmd == "plan-remove":
         units = json.loads(read(a[1])) if len(a) > 1 else None
         tsv(plan_remove(load_json(a[0]), units))

@@ -32,10 +32,10 @@ after step 4. Steps 5–8 are additive.
 > lost. An edited skill is a folder, so its copy goes to `.playbook-backups/<name>.bak`
 > instead: a second folder in `skills/` would load as a second skill. The files you are
 > meant to fill in yourself — your `CLAUDE.md`, `repo-allowlist`, `tracker.md`, the views
-> and the review-guidelines and memory-schema stubs — are never replaced, because an
-> emptied `repo-allowlist` would block every push. `install` reports an edited file and
-> skips it, a `settings.json` value of yours that differs is left alone and
-> reported, and `remove` deletes only what still matches the hash it recorded or a
+> and the review-guidelines and memory-schema stubs — are never replaced when they hold
+> your content, because an emptied `repo-allowlist` would block every push. `install`
+> reports an edited file and skips it, a `settings.json` value of yours that differs is left
+> alone and reported, and `remove` deletes only what still matches the hash it recorded or a
 > version the playbook shipped. A file it adopted is never deleted at all.
 >
 > **It stops if Serena is not set up.** `install` and `update` both refuse, before
@@ -65,6 +65,13 @@ after step 4. Steps 5–8 are additive.
 > **If you did this by hand already, it can adopt your files.** It finds them, lists
 > them, and asks. Adopting changes nothing on disk: it records them as managed so
 > `update` keeps them current, and `remove` will never delete them.
+>
+> The list marks each file that differs from this version, and `./install.sh list` then
+> shows it as `outdated` (an older version) or `edited` (not a version your clone knows).
+> The next `update` replaces it and keeps your old copy as `<file>.bak`, or under
+> `~/.claude/.playbook-backups/` for a skill folder. This also covers files you adopted
+> before this behaviour existed. The files you fill in yourself are never replaced when
+> they hold your content.
 >
 > **It cannot do steps 1–3.** Those are Claude Code itself, Serena and Forgetful —
 > servers the script cannot provision for you. It reads your `~/.claude.json` to work
