@@ -85,6 +85,7 @@ failure of the review. Never soften a finding to let a map close.
 Write `reviews/map-review.md` in the chart folder:
 
 ```markdown
+Dispatched: <copied verbatim from the prompt>
 # Map review — <KEY>
 
 **Destination reached:** yes / no / partly — <one line>

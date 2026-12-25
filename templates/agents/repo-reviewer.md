@@ -149,6 +149,7 @@ the round the whole branch diff against the QA report, whatever an older verdict
 
 ## Output (repo-reviewers/<repo>.md)
 ```
+Dispatched: <copied verbatim from the prompt>
 # <TICKET-ID> — review: <repo>
 ## Acceptance criteria check (this repo's share)
 ## Findings ([BLOCKER]/[MAJOR]/[MINOR]/[NIT]) — tag [<repo>/<track>], cite symbol + file:line

@@ -138,6 +138,7 @@ back to the orchestrator; the next step is `@integration-tester`.
 ## Output format (integrator.md)
 
 ```
+Dispatched: <copied verbatim from the prompt>
 # <TICKET-ID> — integration
 ## Run status: INTEGRATED | STOPPED — <fast-forward refused | missing message | verify failed>
 

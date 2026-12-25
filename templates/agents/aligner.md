@@ -220,6 +220,7 @@ stale copy beside it is indistinguishable from the current one.
 ## Output format (aligner.md)
 
 ```
+Dispatched: <copied verbatim from the prompt>
 # <TICKET-ID> — cross-slice alignment
 ## Verdict: ALIGNED | DRIFT FOUND | HALTED — no Serena tools
 

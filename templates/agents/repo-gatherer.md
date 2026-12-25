@@ -66,6 +66,7 @@ Use exactly these, so the stitch can join across repos:
 
 ## Output format (repo-gatherers/<key>.md)
 ```
+Dispatched: <copied verbatim from the prompt>
 # <TICKET-ID> — repo <key>
 ## Prior memory (with provenance)
 ## Stale memories (checked on the working tree, not main)

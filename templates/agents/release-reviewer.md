@@ -90,6 +90,7 @@ The session dispatches you after every per-repo `@repo-reviewer` has written
    track's tier as its `Dispatched:` line recorded it.
 
 ```
+Dispatched: <copied verbatim from the prompt>
 # <TICKET-ID> — review
 ## Per-repo verdicts (repo → verdict, from repo-reviewers/<repo>.md)
 ## Cross-repo blast radius (Serena tool + file:line per consumer; UNVERIFIED where it is)

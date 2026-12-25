@@ -26,15 +26,15 @@ root where the next session looks first. Handoffs are scratch space that stays u
 delete it, never a durable store.
 
 **A gate checkpoint is the exception to this location.** When the `context-checkpoint` skill sends you
-here from a `/start-ticket` gate, the handoff is about that run, not the session, and it goes
+here from a ticket run, the handoff is about that run, not the session, and it goes
 inside the ticket folder:
 
 - **Path:** `<workspace>/.claude/handoffs/<TICKET-ID>/manual_handoffs/<gate>-<utc>.md`, where
   `<gate>` is the gate slug the checkpoint ran with and `<utc>` is the time now as
   `YYYYMMDDTHHMMSSZ`.
 - **First line, exactly:** `Resume: ticket=<TICKET-ID> gate=<gate> next=<re-entry step>`,
-  where `<re-entry step>` is the `/start-ticket` step the next session starts at. That line
-  is what `/resume-ticket` reads.
+  where `<re-entry step>` is the flow's step the next session starts at. `/resume-ticket`
+  reads that line.
 - **Then one line per repo the ticket branched:** `Branch: repo=<key> sha=<short sha> ahead=<n>`,
   from `git -C <repo> log -1 --format=%h <branch>` and
   `git -C <repo> rev-list --count origin/<main-branch>..<branch>`. `/resume-ticket` compares

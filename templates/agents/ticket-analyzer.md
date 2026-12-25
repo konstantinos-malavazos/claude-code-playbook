@@ -32,6 +32,7 @@ are three shapes, and they need different tools:
 If what your adapter needs is not in your list, write the brief containing exactly:
 
 ```
+Dispatched: <copied verbatim from the prompt>
 # <TICKET-ID> — analysis
 ## HALTED — no tracker tools
 Tools present: <list them>.
@@ -82,6 +83,7 @@ than a missing one because the whole pipeline will honour it.
 
 ## Output format (ticket-analyzer.md)
 ```
+Dispatched: <copied verbatim from the prompt>
 # <TICKET-ID> — analysis
 ## Goal
 ## Acceptance criteria (verbatim)

@@ -109,6 +109,7 @@ already be in the folder, and the two runs must not overwrite each other.
 
 ## Output format (context-gatherer.md)
 ```
+Dispatched: <copied verbatim from the prompt>
 # <TICKET-ID> — context brief
 ## Prior memory (with provenance)
 ## Stale memories (checked on the working tree, not main)

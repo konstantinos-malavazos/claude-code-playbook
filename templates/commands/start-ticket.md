@@ -10,7 +10,7 @@ route, gate, and consolidate.
 
 ## Step 0 — orchestrator mode
 Load the `orchestrator-mode` skill before anything else. It holds for this whole run.
-Inline in this flow: creating the handoffs folder, the ledger row, the grilling and tier gate, the slice-board gate, the memory-batch gate, the poster-batch gate, the `approved tier:` lines and `open-questions.md`, the skip-path `repo-reviewer.md`, the route C server start, the checkpoint lines.
+Inline in this flow: creating the handoffs folder, the ledger row, the grilling and tier gate, the slice-board gate, the memory-batch gate, the poster-batch gate, the `approved tier:` lines and `open-questions.md`, the skip-path `repo-reviewer.md`, the route C server start, the read-only `git diff --stat` tier re-check and head sha reads, the checkpoint lines.
 Dispatched in this flow: code questions → @serena-lookup, the spec and slice board → @planner in SPEC mode, the alignment check → @aligner (in chain mode on a one-slice ticket with two or more layers), the Land memory draft → general-purpose (read-only), the session's own git changes → @git-operator (pipeline agents keep the git their charters give them), memory writes → @memory-writer, the closing comment → @poster. Anything not listed inline is a dispatch.
 
 ## Preconditions

@@ -10,7 +10,7 @@ yes.
 
 ## Step 0 — orchestrator mode
 Load the `orchestrator-mode` skill before anything else. It holds for this whole run.
-Inline in this flow: the earlier-run check on `fixer-planner.md`, the feature-memory read, the ticket and QA-comment fetch, the `test-report.md` findings read, read-only `git branch`, `git log` and `git status` reads, the fix-plan gate, the `approved` and `fix round:` lines in `fixer-planner.md`, the skip-path `repo-reviewer.md`, the memory-batch gate, the poster-batch gate, the checkpoint lines.
+Inline in this flow: the earlier-run check on `fixer-planner.md`, the feature-memory read, the ticket and QA-comment fetch, the `test-report.md` findings read, read-only `git branch`, `git log` and `git status` reads, the read-only `git diff --stat` tier re-check and head sha reads, the fix-plan gate, the `approved` and `fix round:` lines in `fixer-planner.md`, the skip-path `repo-reviewer.md`, the memory-batch gate, the poster-batch gate, the checkpoint lines.
 Dispatched in this flow: code questions → @serena-lookup, the Land memory draft → general-purpose (read-only), the session's own git changes → @git-operator (pipeline agents keep the git their charters give them), memory writes → @memory-writer, the closing comment → @poster. Anything not listed inline is a dispatch.
 
 ## Every dispatch

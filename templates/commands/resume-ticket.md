@@ -116,7 +116,7 @@ Dispatched in this flow: the status digest → general-purpose (read-only), code
    approved tiers asks first.
    - On route C, before the first of these dispatches, start the servers for every repo in
      `planner.md` with `bash ~/.claude/serena/serena-up.sh <key...>` (session plumbing —
-     `check-code`, route C),
+     `check-code`, route C).
    - **@context-gatherer** resume-delta, tier `standard` (explore only what the new answers or changed code
      scope — never a full re-sweep); if its `## Stale memories` section is not `none`,
      relay its warning line to the user verbatim and carry on,

@@ -114,6 +114,7 @@ and does not edit `planner.md`.
 
 ## Output format (planner.md)
 ```
+Dispatched: <copied verbatim from the prompt>
 # <TICKET-ID> — plan
 ## Design summary
 ## Slice-count: <1 | N + rationale>

@@ -297,9 +297,9 @@ Every dispatch of every agent here carries a **tier** from the six-row ladder in
 `effort` from that one row. An agent's own pin is a minimum under it, never a ceiling. A
 subagent cannot ask the user anything, so where a tier needs approval — `deep`, `critical`,
 a repeat, or anything above the tier approved at the plan gate — the agent writes a
-`needs-user:` field in its handoff and the orchestrating session asks. An agent that edits
-code, tests or runs a plan copies the prompt's `Dispatched:` line as its handoff's first
-line, so the tier that actually ran is on record.
+`needs-user:` field in its handoff and the orchestrating session asks. An agent that writes a
+handoff or a report file copies the prompt's `Dispatched:` line as its first line, so the
+tier that actually ran is on record.
 
 ## Serena is mandatory, not preferred
 

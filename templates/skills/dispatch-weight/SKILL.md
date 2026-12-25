@@ -299,10 +299,9 @@ Filled example:
 Dispatched: sonnet/high (tier: standard — breadth: touches 5 files in one repo; pass: initial; ladder: v1)
 ```
 
-The layer specialists, the slice layer specialists, the integration tester, the test-planner
-and the tester copy it as their handoff's first line; the repo-reviewer reads it from each editing handoff
-to learn the tier each track ran at. `@git-operator`, `@memory-writer` and `@poster` start
-each section they append with it, and the memory gardener puts it first in its `.md` report.
+Every agent that writes a handoff or a report file opens it with that line, above any
+heading. `@git-operator`, `@memory-writer` and `@poster` start each section they append with
+it. The repo-reviewer reads it from each editing handoff to learn the tier each track ran at.
 One fixed line, in one place, is what makes the tiers auditable with a single grep across
 handoffs.
 

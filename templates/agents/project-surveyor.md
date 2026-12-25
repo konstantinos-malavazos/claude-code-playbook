@@ -96,6 +96,7 @@ no dates, no hours, no *most of it*.
 
 ## Output format (adopt-<project>/survey.md)
 ```
+Dispatched: <copied verbatim from the prompt>
 # adopt-<project> — survey
 ## Stack
 <language(s), framework, runtime, target platform — each with the manifest it came from>

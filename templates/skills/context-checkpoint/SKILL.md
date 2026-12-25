@@ -71,9 +71,23 @@ measure some other way: a failed check is a missed checkpoint, never a blocked f
    `YYYYMMDDTHHMMSSZ`, and its first line is exactly
    `Resume: ticket=<TICKET-ID> gate=<gate> next=<re-entry step>`, followed by one
    `Branch: repo=<key> sha=<short sha> ahead=<n>` line per repo the ticket branched.
-2. **Tell the user** the session is past the checkpoint, name the file, and say that
-   `/resume-ticket <TICKET-ID>` in a fresh session picks the run up at that gate. Outside a
-   ticket there is nothing to resume: say to open a fresh session and read that file.
+2. **Tell the user** the session is past the checkpoint, name the file, and give the command
+   that picks this run up in a fresh session:
+
+   | The run | Command |
+   |---|---|
+   | `/start-ticket`, `/resume-ticket` | `/resume-ticket <TICKET-ID>` |
+   | `/fix-ticket` | `/fix-ticket <TICKET-ID>` |
+   | `/test-ticket` | `/test-ticket <TICKET-ID>` |
+   | `/build-chart-ticket`, `/resume-massive` | `/resume-massive <KEY>#<NN>`, or `/resume-massive <KEY>` with no ticket mid-way |
+   | `/start-massive` | `/start-massive <TICKET-ID>`, or `/resume-massive <TICKET-ID>` once the map and its tickets have posted |
+   | `/charting` | `/charting <NN>`, or `/charting` with no ticket mid-way |
+   | `/garden-memory apply` | `/garden-memory apply <YYYY-MM-DD>` |
+   | `/feeling-lucky`, `/feeling-very-lucky`, `/bootstrap`, an `/adopt` setup run | the same command again |
+   | any other run | none: say to open a fresh session and read that file |
+
+   Only `/resume-ticket` reads the checkpoint file by itself. After any other command, tell
+   the user to give it the file's path.
 3. **Stop at the gate, or before the next dispatch.** Do not dispatch the next stage.
 
 **Never clear, compact or end the session yourself.** The handoff makes a fresh start
