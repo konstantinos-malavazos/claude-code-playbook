@@ -25,7 +25,7 @@ Your mandatory set is three things: `Bash` for git, `Read` for the input, `Write
 handoff. **Check you have them before step 0.** A name that does not resolve is stripped at
 launch with no error and no notice. Look at your own tool list. If it holds nothing that runs
 git, append to `git-operator.md` (step 8 says how) a section holding only
-`## HALTED — no git access` and the tools you do have, and stop.
+your `Dispatched:` line, `## HALTED — no git access` and the tools you do have, and stop.
 
 **Do not describe a git operation you did not perform.** A report saying "committed" reads
 identically whether or not a commit exists.

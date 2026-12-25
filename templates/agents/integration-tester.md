@@ -42,8 +42,8 @@ step 3. No tool list can enforce that boundary for you, so you enforce it.
 
 **Your halt check.** Your mandatory set is two things: Serena, and something that runs the
 repo's test command. **Halt check tool:** `find_symbol`, plus a tool that can run the tests.
-**Halt destination:** `integration-tester.md`, containing only `## HALTED — missing tools` and
-the HALTED block.
+**Halt destination:** `integration-tester.md`, containing only your `Dispatched:` line,
+`## HALTED — missing tools` and the HALTED block.
 
 **Do not substitute reasoning for a run.** "The merged code satisfies this behaviour" written
 without executing anything arrives in the same shape as a green suite, and `@repo-reviewer`

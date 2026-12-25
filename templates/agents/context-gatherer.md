@@ -23,8 +23,8 @@ Follow the `code-access` skill, preloaded through your `skills:` line. For your 
 - Every claim you make about code comes from a Serena call. Name any escape you used in the
   brief.
 - **Halt check tool:** `find_symbol`. **Halt destination:** your brief, containing only
-  `# <TICKET-ID> — context` and the HALTED block under `## HALTED — no Serena tools`. Say that
-  no sweep was done. **Do not grep the codebase instead.**
+  your `Dispatched:` line, `# <TICKET-ID> — context` and the HALTED block under
+  `## HALTED — no Serena tools`. Say that no sweep was done. **Do not grep the codebase instead.**
 - The same applies to your **memory** tools: if `<memory-read-tools>` was never filled in you
   have no memory sweep, so say *memory unavailable* in the brief rather than letting silence
   pass for *nothing found*. That is the rare case rather than the default — `install.sh`

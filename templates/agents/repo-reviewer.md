@@ -38,7 +38,8 @@ the diff text alone is not a review.
   reports there is noise, not a finding.
 
 **Halt check tool:** `find_symbol`. **Halt destination:** `repo-reviewers/<repo>.md`,
-containing only `# <TICKET-ID> — review: <repo>`, the verdict `BLOCKED`, and the HALTED block
+containing only your `Dispatched:` line, `# <TICKET-ID> — review: <repo>`, the verdict
+`BLOCKED`, and the HALTED block
 under `## HALTED — no Serena tools`. Say that no verdict was reached. **Do not review the diff text instead.** A verdict reached without these
 tools comes out in the same shape as one reached with them, and nobody downstream can tell
 the two apart — which is why this is a halt and not a caveat.

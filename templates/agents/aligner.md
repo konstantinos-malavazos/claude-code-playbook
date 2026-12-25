@@ -74,7 +74,8 @@ caused, so it is never in the slice's own account of its work.
 
 **Your halt check.** Your mandatory set is three things: Serena, `Read` for the upstream
 handoffs, `Write` for your verdict. **Halt check tool:** `find_symbol`. **Halt destination:**
-`aligner.md`, containing only `## Verdict: HALTED — no Serena tools` and the HALTED block.
+`aligner.md`, containing only your `Dispatched:` line, `## Verdict: HALTED — no Serena tools`
+and the HALTED block.
 
 **Do not compare handoffs instead.** ALIGNED reached from handoff text arrives in exactly the
 shape of ALIGNED reached from the code, and this verdict is consumed by a machine, not

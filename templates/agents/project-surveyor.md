@@ -36,7 +36,8 @@ Follow the `code-access` skill, preloaded through your `skills:` line. For your 
   with the language and the folders it covers. Then `Read`/`Glob` those files — and say so
   per finding.
 - **Halt check tool:** `find_symbol`. **Halt destination:** your brief, containing only
-  `# adopt-<project> — survey` and the HALTED block under `## HALTED — no Serena tools`.
+  your `Dispatched:` line, `# adopt-<project> — survey` and the HALTED block under
+  `## HALTED — no Serena tools`.
   Say that no survey was done. **Do not grep the project instead.**
 - If `<memory-read-tools>` was never filled in, write *memory unavailable* under
   `## Stack` rather than letting silence pass for *nothing found*.

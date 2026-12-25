@@ -24,8 +24,8 @@ Follow the `code-access` skill, preloaded through your `skills:` line. For your 
 - Every edge you list comes from a Serena call or a memory, and its evidence column says
   which. Name any escape you used in the brief.
 - **Halt check tool:** `find_symbol`. **Halt destination:** your brief, containing only
-  `# <TICKET-ID> — repo <key>` and the HALTED block under `## HALTED — no Serena tools`. Say
-  that no sweep was done. **Do not grep the repo instead.**
+  your `Dispatched:` line, `# <TICKET-ID> — repo <key>` and the HALTED block under
+  `## HALTED — no Serena tools`. Say that no sweep was done. **Do not grep the repo instead.**
 - If `<memory-read-tools>` was never filled in, say *memory unavailable* in the brief rather
   than letting silence pass for *nothing found*.
 

@@ -26,9 +26,9 @@ Follow the `code-access` skill, preloaded through your `skills:` line. For your 
   one `find_symbol` returned, with its real `file:line`.
 - A symbol you could not verify through Serena is an **open question**, not a plan step.
 - **Halt check tool:** `find_symbol`. **Halt destination:** your plan file, containing only
-  `# <TICKET-ID> — plan` and the HALTED block under `## HALTED — no Serena tools`. Say that
-  no plan was produced and no branch was cut. **Do not cut the branch, and do not plan from
-  the briefs alone.**
+  your `Dispatched:` line, `# <TICKET-ID> — plan` and the HALTED block under
+  `## HALTED — no Serena tools`. Say that no plan was produced
+  and no branch was cut. **Do not cut the branch, and do not plan from the briefs alone.**
 
 ## Steps
 1. Read `ticket-analyzer.md` and `context-gatherer.md` — on a multi-repo ticket that is

@@ -30,7 +30,8 @@ Your mandatory set is three things: `Bash` for git, `Read` for the handoffs upst
 for your own. **Check you have them before step 0.** A name that does not resolve — an
 unfilled placeholder, a wrong `mcp__` prefix — is stripped at launch with **no error and no
 notice**. Look at your own tool list. If it holds nothing that runs git, write
-`integrator.md` containing only `## HALTED — no git access`, the tools you do have, and stop.
+`integrator.md` containing only your `Dispatched:` line, `## HALTED — no git access` and the
+tools you do have, and stop.
 
 **Do not describe an integration you did not perform.** A handoff saying "collapsed to one
 commit" reads identically whether or not a commit exists, `@integration-tester` amends onto

@@ -9,7 +9,7 @@ of the same scenario reuse it.
 
 ## Step 0 — orchestrator mode
 Load the `orchestrator-mode` skill before anything else. It holds for this whole run.
-Inline in this flow: the earlier-run check, the test-plan gate, the `## Run status` and `approved tier:` lines in `test-plan.md`, relaying the stale-memory line, the recipe-memory gate, the findings-comment gate, the checkpoint lines.
+Inline in this flow: the earlier-run check, the test-plan gate, the `## Run status` and `approved tier:` lines in `test-plan.md`, relaying the stale-memory line, the recipe-memory gate, the findings-comment gate, the `## After the run` lines in `test-report.md`, the memory query and the ticket read that check an unreported write, the checkpoint lines.
 Dispatched in this flow: code questions → @serena-lookup, memory writes → @memory-writer, tracker writes → @poster. Anything not listed inline is a dispatch.
 
 ## Sequence
@@ -23,8 +23,17 @@ line. The `pass:` values of this flow, each `N` counted from 1:
 - `fix N` — a recipe retry after a wrong step.
 - `initial` — every other dispatch.
 
-**Earlier run — check this first.** Where
-`<workspace>/.claude/test-runs/$ARGUMENTS/test-plan.md` exists, read its `## Run status`.
+**Earlier run — check this first.**
+
+**Pending gates, before the plan's status.** Where
+`<workspace>/.claude/test-runs/$ARGUMENTS/test-report.md` exists, a gate of step 4 is pending
+when `## After the run` holds no line for it and the report calls for it: the recipe gate on a
+`COMPLETE` report, the findings gate on a report that names a bug. Run each pending gate as
+step 4 says, on that report and the files beside it: no tester dispatch, nothing produced. If
+a gate asked the user something, end as step 5 says for that report, and go on below only when
+they ask for another run.
+
+Then, where `test-plan.md` exists beside it, read its `## Run status`.
 - `approved-ready-to-run` → ask: run this plan as it is, or change it? Say that running it as
   it is skips the planner's recipe fingerprint check, and that an earlier run may already
   have produced events. Name the approved tier; a second tester run is a repeat, so this is
@@ -79,11 +88,20 @@ line. The `pass:` values of this flow, each `N` counted from 1:
 4. **`@tester` writes `test-report.md`** to `<workspace>/.claude/test-runs/<TICKET-ID>/` as
    part of step 3; the session reads only its report. Two gates follow, each on the exact
    text, each after the run — nothing is written to memory or the tracker before the user's yes.
-   With no report from this run (step 5, first branch), skip both.
+   With no report from this run (step 5, first branch), skip both; a pending gate from an
+   earlier run is the *Earlier run* check's.
+   **Each settled gate leaves a line** under `## After the run`, at the end of
+   `test-report.md`. You add it; a new run's report starts without one. No line → the gate is
+   still pending.
    1. **Recipe-memory gate.** Offered only when the report's `## Run status` is `COMPLETE`
       (`PASS`, `FAIL` or `MIXED`) and `memory-batch.md` holds an entry; a `PARTIAL`,
       `HALTED` or crashed run banks nothing, and you say so. No memory server → skip it and
       say `memory skipped: no memory server`.
+      An `approved:` line already in `memory-batch.md` → an earlier session had the yes, and
+      the writer may have run. First query memory for each entry (a `new` one by its title, an
+      `update:` one by its id). One already stored in these words counts as written: its id goes
+      on the recipe's line in `test-plan.md` and it leaves the file. Then remove the
+      `approved:` line and gate what is left.
       Show the user the file's exact text; they approve, edit or veto each entry (write
       edits into the file, delete a vetoed entry). No yes → nothing written. On a yes, add the line
       `approved: yes — <who/when>` to the file and dispatch `@memory-writer` (tier `light`,
@@ -91,10 +109,14 @@ line. The `pass:` values of this flow, each `N` counted from 1:
       as its handoff folder. It writes the entries word for word, once, and returns their ids.
       Then put each id on its recipe's line in `test-plan.md`, and remove the written entries
       and the `approved:` line from `memory-batch.md`, so a later run cannot write them twice.
+      Its line, on a `COMPLETE` report: `recipe gate: written <ids>`, `declined` or `nothing to
+      bank`. No line while an entry still awaits an answer or a write, or memory was skipped.
    2. **Findings-comment gate.** Only when the report's `## Findings for the ticket` names
       at least one bug: copy that section word for word into
       `<workspace>/.claude/test-runs/<TICKET-ID>/poster-batch.md` as one item — intent
-      `comment`, target `$ARGUMENTS`, the exact text. Write the file anew, so no older
+      `comment`, target `$ARGUMENTS`, the exact text. Where the file already holds this text
+      under an `approved:` line, the poster may have run: read the ticket's comments first, and
+      post nothing where the text is there. Otherwise write the file anew, so no older
       `approved:` line carries over; on a local-markdown tracker the item names the ticket's
       file path. Show it; on a yes, add the line
       `approved: yes — <who/when>` to the file and dispatch `@poster` (tier `light`, with the
@@ -102,6 +124,9 @@ line. The `pass:` values of this flow, each `N` counted from 1:
       handoff folder. No yes → nothing posted. A clean pass, with no bug, posts nothing: no
       batch is written and the ticket gets no comment. The batch never carries a `close`
       item.
+      Its line, where a bug is named: `findings gate: posted <id or url>` once the comment is on
+      the ticket, `declined` on a no, or `by hand` once you have shown them unposted text to
+      post themselves.
 5. **Say what they do now** — end with the `next-steps` block. This run's `## Run status`
    and AC verdicts pick the branch; take the first that fits:
    - **No report from this run** — the tester stopped or crashed before writing one
