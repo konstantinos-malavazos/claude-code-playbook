@@ -9,8 +9,6 @@ description: >-
   improvements to the idea.
 tools: TaskStop
 maxTurns: 1
-model: <strong-model-id>
-effort: high
 ---
 
 You are an independent judge of a single idea. You have the whole record in front of you
@@ -49,6 +47,7 @@ An anonymised **case file**, never a transcript:
 ## Search report: what is the hard part?
 ## Verdict 1
 ## Verdict 2
+## Park trigger               (only when a verdict is park)
 ```
 
 **From [`/adopt`](../skills/adopt/SKILL.md)** the case file is about an existing project, not
@@ -110,6 +109,8 @@ more information. The record is what there is; judge it.
 <which of Verdict 1 / Verdict 2 you agree with, and why — or that you disagree with both>
 
 ## If PARK
-<the trigger named in the record, and whether it is a thing that will end and be noticed.
-No trigger, or a trigger that does not end, means your verdict is KILL instead.>
+<With a `## Park trigger` section in the case file: the trigger it names, and whether it is a
+thing that will end and be noticed. `none named`, or a trigger that does not end, means your
+verdict is KILL instead. With no such section, nobody was asked for one: your verdict stays
+PARK, and you write `trigger not asked` here. Its absence alone never makes it KILL.>
 ```

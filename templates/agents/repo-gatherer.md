@@ -8,7 +8,7 @@ description: >-
   <workspace>/.claude/handoffs/<TICKET-ID>/repo-gatherers/<key>.md for @context-gatherer's
   stitch mode to join. NEVER modifies code or memory, and never designs.
 tools: Read, Grep, Glob, Write, <memory-read-tools>, mcp__serena__get_symbols_overview, mcp__serena__activate_project, mcp__serena__find_symbol, mcp__serena__find_referencing_symbols, mcp__serena__find_declaration, mcp__serena__find_implementations, mcp__serena__search_for_pattern, mcp__serena__find_file, mcp__serena__list_dir, mcp__serena__read_file
-model: <fast-model-id>
+model: haiku
 effort: high
 skills: [code-access]
 ---
@@ -24,8 +24,8 @@ Follow the `code-access` skill, preloaded through your `skills:` line. For your 
 - Every edge you list comes from a Serena call or a memory, and its evidence column says
   which. Name any escape you used in the brief.
 - **Halt check tool:** `find_symbol`. **Halt destination:** your brief, containing only
-  `# <TICKET-ID> — repo <key>` and the HALTED block under `## HALTED — no Serena tools`. Say
-  that no sweep was done. **Do not grep the repo instead.**
+  your `Dispatched:` line, `# <TICKET-ID> — repo <key>` and the HALTED block under
+  `## HALTED — no Serena tools`. Say that no sweep was done. **Do not grep the repo instead.**
 - If `<memory-read-tools>` was never filled in, say *memory unavailable* in the brief rather
   than letting silence pass for *nothing found*.
 
@@ -66,6 +66,7 @@ Use exactly these, so the stitch can join across repos:
 
 ## Output format (repo-gatherers/<key>.md)
 ```
+Dispatched: <copied verbatim from the prompt>
 # <TICKET-ID> — repo <key>
 ## Prior memory (with provenance)
 ## Stale memories (checked on the working tree, not main)

@@ -271,6 +271,7 @@ SELECTED="$WORK/selected"
 # GitHub secrets, neither of which this installer writes, so it has its own.
 INSTALLED=()
 UPGRADED=()
+REPLACED=()
 REMOVED=()
 ADOPTED=()
 LEFT_ALONE=()
@@ -327,7 +328,10 @@ banner_pb() {
       printf '  This brings what you already have in:\n'
       printf '    %s\n' "$CLAUDE_HOME"
       printf '  up to date with this clone. It asks you nothing.\n'
-      printf '  Files you edited yourself are left exactly as they are.\n'
+      printf '  A file you changed yourself is replaced too, and your copy is kept\n'
+      printf '  beside it as <file>.bak (then .bak.1, .bak.2 …; an edited skill folder\n'
+      printf '  goes to ~/.claude/.playbook-backups/). Numbered backups are never pruned.\n'
+      printf '  Files you are meant to fill in are left alone.\n'
       ;;
     list)
       printf '  This shows what is currently installed in:\n'
@@ -346,7 +350,10 @@ banner_pb() {
       printf '    %s\n\n' "$CLAUDE_HOME"
       printf '  How it goes: you pick what you want, you are shown the exact list of\n'
       printf '  files first, and NOTHING is written until you answer yes.\n'
-      printf '  A file you have edited yourself is never overwritten.\n'
+      printf '  A file you changed yourself is not overwritten here. ./install.sh update\n'
+      printf '  replaces it and keeps your copy beside it as <file>.bak (then .bak.1,\n'
+      printf '  .bak.2 …; an edited skill folder goes to ~/.claude/.playbook-backups/).\n'
+      printf '  Numbered backups are never pruned.\n'
       ;;
   esac
   printf '  Ctrl-C stops it at any point, safely.%s\n' "$RESET"
@@ -1201,7 +1208,7 @@ placeholder_stage() {
   # single byte is written.
   memory_gate
 
-  say "Some of these files ship with blanks in them, written like <strong-model-id>."
+  say "Some of these files ship with blanks in them, written like <memory-read-tools>."
   say "Each one has to be filled in before Claude Code can use the file. A blank"
   say "left behind is either ignored without a word, or fails the first time you"
   say "use that file."
@@ -1216,21 +1223,7 @@ placeholder_stage() {
   note "and asks again rather than taking silence for an answer."
   printf '\n'
 
-  local strong fast mem_read="" mem_write="" trk_read=""
-  printf '  %sWhich model for the heavy work — planning and code review?%s\n' "$BOLD" "$RESET"
-  printf '  %s[Enter = claude-opus-5-5]%s ' "$DIM" "$RESET"
-  _read strong; [[ -z "$strong" ]] && strong="claude-opus-5-5"
-  printf '  %sWhich model for the quick, cheap lookups?%s\n' "$BOLD" "$RESET"
-  printf '  %s[Enter = claude-sonnet-5]%s ' "$DIM" "$RESET"
-  _read fast; [[ -z "$fast" ]] && fast="claude-sonnet-5"
-  # One model for everything is a legitimate setup, so this notes and does not
-  # re-ask. But the two ids are what tell a light dispatch from a heavy one, so
-  # when they are the same the escalation rule still runs and changes nothing.
-  # Nothing else catches this: both tokens ARE filled, so verify check 1c is green.
-  if [[ "$strong" == "$fast" ]]; then
-    TODO+=("You gave the same model id ($strong) for both the heavy and the quick work, so weight-based model escalation is effectively off — a heavy dispatch and a light one land on the same model. That is a fine setup if you meant it. Re-run ./install.sh if you want two tiers.")
-  fi
-  printf '\n'
+  local mem_read="" mem_write="" trk_read=""
 
   # ── memory ───────────────────────────────────────────────────────────────
   # memory_gate has already proved a server is here and left the evidence in
@@ -1309,11 +1302,18 @@ placeholder_stage() {
   # the delete actually disables, and it is the FIRST agent /start-ticket runs.
   # Neither is a question here: both follow from the adapter picked back in the
   # selection stage. install-lib.py owns that table, so there is one copy of it.
-  local chosen_tracker trk_server trk_cost trk_shell trk_mcp
+  #
+  # <tracker-write-tools> is a third, and not a question either: what @poster writes
+  # the tracker with beyond its shell. Edit on local-markdown; deleted on every other
+  # route — a CLI posts through the shell, and on an MCP route the hook refuses every
+  # subagent MCP write, so @poster hands its text back. No MCP tool names are asked.
+  local chosen_tracker trk_server trk_cost trk_shell trk_mcp trk_write
   chosen_tracker=$(sed -n 's/^tracker://p' "$SELECTED" | head -1)
   trk_cost="these agents can no longer read a ticket from the tracker — $(agents_declaring '<tracker-read-tools>' | tr '\n' ' ')"
   pb tracker-route "$chosen_tracker" > "$WORK/tracker-route.json"
   trk_shell=$(py -c 'import json,sys;print(json.load(open(sys.argv[1]))["shell"])' \
+              "$WORK/tracker-route.json")
+  trk_write=$(py -c 'import json,sys;print(json.load(open(sys.argv[1]))["write"])' \
               "$WORK/tracker-route.json")
   trk_mcp=$(py -c 'import json,sys;print("yes" if json.load(open(sys.argv[1]))["mcp"] else "")' \
             "$WORK/tracker-route.json")
@@ -1344,8 +1344,8 @@ placeholder_stage() {
   TRK_TODO_TO=${#TODO[@]}
 
   if [[ -n "$trk_shell" ]]; then
-    ok "$chosen_tracker is driven from the command line, so @ticket-analyzer gets $trk_shell"
-    note "It is the one agent whose whole job is reading the tracker and which holds"
+    ok "$chosen_tracker is driven from the command line, so @ticket-analyzer, @project-surveyor and @poster get $trk_shell"
+    note "@ticket-analyzer's whole job is reading the tracker, and it holds"
     note "no shell of its own. Without this it cannot run a single adapter command,"
     note "and it is the first thing /start-ticket dispatches."
   fi
@@ -1356,22 +1356,23 @@ placeholder_stage() {
   # is the anti-pattern already called out for the tracker token list below.
   local ph_contract
   ph_contract=$(pb contract-version)
-  py - "$PH_SPEC" "$strong" "$fast" "$mem_read" "$mem_write" "$trk_read" \
-       "$trk_shell" "$ph_contract" <<'PY'
+  py - "$PH_SPEC" "$mem_read" "$mem_write" "$trk_read" \
+       "$trk_shell" "$trk_write" "$ph_contract" <<'PY'
 import json, sys
 out = sys.argv[1]
-values = {"<strong-model-id>": sys.argv[2], "<fast-model-id>": sys.argv[3]}
+values = {}
 delete = []
-for tok, val in (("<memory-read-tools>",   sys.argv[4]),
-                 ("<memory-write-tools>",  sys.argv[5]),
-                 ("<tracker-read-tools>",  sys.argv[6]),
-                 ("<tracker-shell-tools>", sys.argv[7])):
+for tok, val in (("<memory-read-tools>",   sys.argv[2]),
+                 ("<memory-write-tools>",  sys.argv[3]),
+                 ("<tracker-read-tools>",  sys.argv[4]),
+                 ("<tracker-shell-tools>", sys.argv[5]),
+                 ("<tracker-write-tools>", sys.argv[6])):
     if val.strip():
         values[tok] = val.strip()
     else:
         delete.append(tok)
 json.dump({"paths": [], "values": values, "delete": delete,
-           "contract": int(sys.argv[8])}, open(out, "w"), indent=2)
+           "contract": int(sys.argv[7])}, open(out, "w"), indent=2)
 PY
   printf '\n'
   pause "Press Enter to continue"
@@ -1495,7 +1496,7 @@ for u in json.load(open(sys.argv[1]))["selected"]: print(u)' "$WORK/resolved.jso
   # $PH_SPEC is passed here for the same reason install_stage_body passes it, and
   # it has to be the SAME argument list or the promise above is false: a unit that
   # lost a recorded fill is `upgrade`, and the screen must say so before it happens.
-  pb plan-install "$UNITS" "$MANIFEST" "$WORK/closed.txt" "$PH_SPEC" "$SERENA_PREFIX" "$SERENA_ROUTE" > "$WORK/plan-preview.tsv"
+  pb plan-install "$UNITS" "$MANIFEST" "$WORK/closed.txt" "$PH_SPEC" "$SERENA_PREFIX" "$SERENA_ROUTE" "$MODE" > "$WORK/plan-preview.tsv"
 
   local hooks_selected
   hooks_selected=$(sed -n 's/^hook://p' "$WORK/closed.txt" | tr '\n' ' ')
@@ -1515,7 +1516,7 @@ for u in json.load(open(sys.argv[1]))["selected"]: print(u)' "$WORK/resolved.jso
     if (( TRK_TODO_TO > TRK_TODO_FROM )); then
       TODO=("${TODO[@]:0:TRK_TODO_FROM}" "${TODO[@]:TRK_TODO_TO}")
     fi
-    pb plan-install "$UNITS" "$MANIFEST" "$WORK/closed.txt" "$PH_SPEC" "$SERENA_PREFIX" "$SERENA_ROUTE" > "$WORK/plan-preview.tsv"
+    pb plan-install "$UNITS" "$MANIFEST" "$WORK/closed.txt" "$PH_SPEC" "$SERENA_PREFIX" "$SERENA_ROUTE" "$MODE" > "$WORK/plan-preview.tsv"
   fi
 
   if [[ -n "${hooks_selected// /}" ]]; then
@@ -1524,14 +1525,13 @@ for u in json.load(open(sys.argv[1]))["selected"]: print(u)' "$WORK/resolved.jso
   else
     printf '{"hooks":{}}\n' > "$WORK/wiring-preview.json"
   fi
-  pb model-settings "$PH_SPEC" > "$WORK/model-settings-preview.json" 2>/dev/null
 
   screen "What this will write"
   printf '\n'
-  py - "$WORK/plan-preview.tsv" "$WORK/wiring-preview.json" "$SETTINGS" "$WORK/model-settings-preview.json" <<'PY'
+  py - "$WORK/plan-preview.tsv" "$WORK/wiring-preview.json" "$SETTINGS" <<'PY'
 import json, sys
 
-plan_path, wiring_path, settings, model_path = sys.argv[1:5]
+plan_path, wiring_path, settings = sys.argv[1:4]
 
 groups = {}
 for line in open(plan_path, encoding="utf-8"):
@@ -1544,12 +1544,13 @@ for line in open(plan_path, encoding="utf-8"):
 TITLES = [
     ("install",      "NEW — do not exist yet, will be created"),
     ("upgrade",      "UPDATED — this installer wrote these before, and will replace them"),
-    # Not "we will not touch this file" any more, and the screen must not imply it.
-    # Since #135 the body fill runs over every planned dest, `current` included, so a
-    # file already at this version still gets rewritten if it carries an unfilled
-    # <fast-model-id> / <strong-model-id>. Saying only "UNCHANGED" is the shape the
-    # consent screen must never take: promising less writing than the run performs.
-    ("current",      "UNCHANGED — already this version (model ids in them are still filled in)"),
+    # Not "we will not touch this file", and the screen must not imply it. Since #135
+    # the placeholder fill runs over every planned dest, `current` included, so a file
+    # already at this version still gets a blank it carries filled in. Saying only
+    # "UNCHANGED" is the shape the consent screen must never take: promising less
+    # writing than the run performs.
+    ("current",      "UNCHANGED — already this version (a blank left in one is still filled in)"),
+    ("replace-edited", "REPLACED — you changed these since installing them; each old copy is kept as <file>.bak (then .bak.1, .bak.2 …; an edited skill folder goes to ~/.claude/.playbook-backups/; numbered backups are never pruned)"),
     ("skip-edited",  "LEFT ALONE — you edited these yourself since installing them"),
     ("skip-foreign", "LEFT ALONE — already here, and this installer did not put them there"),
     ("orphan",       "LEFT ALONE — installed once, and this clone no longer ships them"),
@@ -1576,8 +1577,7 @@ if not wrote_any:
     print("  nothing to write.\n")
 
 wiring = json.load(open(wiring_path)).get("hooks") or {}
-models = json.load(open(model_path)).get("modelSettings") or {}
-if wiring or models:
+if wiring:
     print("  keys added to %s:" % settings)
     for event in sorted(wiring):
         for block in wiring[event]:
@@ -1585,8 +1585,6 @@ if wiring or models:
             for h in block.get("hooks") or []:
                 print("      hooks / %s / matcher=%s" % (event, matcher))
                 print("          %s" % h.get("command", ""))
-    for mid in sorted(models):
-        print("      modelSettings / %s / effortLevel=%s" % (mid, models[mid].get("effortLevel")))
     print("")
     print("  If one of those settings already exists with a different value, your")
     print("  value is kept. The installer never overwrites it, and it tells you")
@@ -1654,6 +1652,18 @@ install_stage() {
   printf '\n'
 }
 
+# free_backup_path PATH — set FREE_BAK to PATH.bak, or PATH.bak.1, PATH.bak.2 …:
+# the first that does not exist yet. A second replacement of the same file must never
+# overwrite the copy an earlier one kept, because that copy is the user's first edit.
+# Sets a global instead of printing, so the caller needs no $( ) fork.
+free_backup_path() {
+  local n=1
+  FREE_BAK="$1.bak"
+  while [[ -e "$FREE_BAK" || -L "$FREE_BAK" ]]; do
+    FREE_BAK="$1.bak.$n"; n=$((n + 1))
+  done
+}
+
 # install_stage_body — the actual work, shared by `install` and `update`.
 # Kept separate from the stage banner and the manifest write so `update` can run
 # exactly the same copy / rewrite / fill / wire path without a second stage.
@@ -1664,16 +1674,37 @@ for u in json.load(open(sys.argv[1]))["selected"]: print(u)' "$WORK/resolved.jso
 
   # $PH_SPEC is the 4th argument so the plan can spot a file that lost a grant it
   # has an answer for, and reclassify it from `current` to `upgrade`.
-  pb plan-install "$UNITS" "$MANIFEST" "$SELECTED" "$PH_SPEC" "$SERENA_PREFIX" "$SERENA_ROUTE" > "$WORK/plan.tsv"
+  pb plan-install "$UNITS" "$MANIFEST" "$SELECTED" "$PH_SPEC" "$SERENA_PREFIX" "$SERENA_ROUTE" "$MODE" > "$WORK/plan.tsv"
 
-  local action uid kind src dest
+  local action uid kind src dest bak
   : > "$WORK/written.txt"
+  : > "$WORK/not-replaced.txt"
 
   while IFS=$'\t' read -r action uid kind src dest; do
     [[ -z "$action" ]] && continue
     case "$action" in
-      install|upgrade)
+      install|upgrade|replace-edited)
         mkdir -p "$(dirname "$dest")"
+        if [[ "$action" == "replace-edited" ]]; then
+          # Changed since install and equal to no version this clone shipped. Keep the
+          # user's copy first, and never overwrite unless that copy is safely made. A
+          # file keeps it beside itself; a directory unit (a skill) keeps it under
+          # $BACKUPS, because a copy left inside skills/ would load as a second skill.
+          if [[ -d "$dest" ]]; then
+            # python joins dest with \ on Windows, so normalise before taking the name
+            # An existing backup is never overwritten: the next free .bak.N is used.
+            bak="${dest//\\//}"; free_backup_path "$BACKUPS/${bak##*/}"; bak="$FREE_BAK"
+            mkdir -p "$BACKUPS" && cp -R "$dest" "$bak" || bak=""
+          else
+            free_backup_path "$dest"; bak="$FREE_BAK"
+            cp "$dest" "$bak" || bak=""
+          fi
+          if [[ -z "$bak" ]]; then
+            LEFT_ALONE+=("$uid — you changed it since install, and its copy could not be saved, so it was not replaced")
+            printf '%s\n' "$uid" >> "$WORK/not-replaced.txt"
+            continue
+          fi
+        fi
         if [[ "$kind" == "allowlist" ]]; then
           # comments only, ZERO entries. Not listed means no to both questions,
           # which is the safe default for a repo you have not thought about yet.
@@ -1685,14 +1716,18 @@ for u in json.load(open(sys.argv[1]))["selected"]: print(u)' "$WORK/resolved.jso
         fi
         [[ "$kind" == "hook" ]] && chmod +x "$dest"
         printf '%s\n' "$dest" >> "$WORK/written.txt"
-        if [[ "$action" == "install" ]]; then INSTALLED+=("$uid"); else UPGRADED+=("$uid"); fi
+        case "$action" in
+          install)        INSTALLED+=("$uid") ;;
+          upgrade)        UPGRADED+=("$uid") ;;
+          replace-edited) REPLACED+=("$uid — you changed it since install; your copy is kept as ${bak//\\//}") ;;
+        esac
         ;;
       current)
         # Nothing is copied — the file on disk is already this version. It still goes
         # into written.txt, because written.txt becomes spec["paths"] for the
         # apply-placeholders pass below: a file can be byte-identical to what this
         # clone ships and STILL carry an unfilled placeholder, which is precisely the
-        # #135 case for the two model ids in a command body. Leaving it out here would
+        # #135 case (then the two model ids in a command body). Leaving it out here would
         # make "already up to date" mean "never gets its blanks filled". The confirm
         # screen's `current` label says so too — the two have to agree.
         printf '%s\n' "$dest" >> "$WORK/written.txt"
@@ -1754,6 +1789,13 @@ for u in json.load(open(sys.argv[1]))["selected"]: print(u)' "$WORK/resolved.jso
     esac
   done < "$WORK/plan.tsv"
 
+  # A replace that could not keep the user's copy did not happen. Plan it as left
+  # alone after the fact, so write_manifest does not record the user's edit as ours
+  # (it skips every skip-* row) and the next run still sees it as changed.
+  while IFS= read -r uid; do
+    [[ -n "$uid" ]] && printf 'skip-edited\t%s\n' "$uid" >> "$WORK/plan.tsv"
+  done < "$WORK/not-replaced.txt"
+
   ok "$(wc -l < "$WORK/written.txt" | tr -d ' ') file(s)/dir(s) written"
 
   # ── Serena prefix, then placeholders, across what we just wrote ────────
@@ -1785,9 +1827,11 @@ PY
 
   memory_schema_swap
 
-  # ── settings.json: the hook wiring, filtered to the hooks actually installed,
-  #    and the per-model effort defaults. ONE merge: write_manifest records one
-  #    merge.json, and that record is all remove ever takes back out.
+  # ── settings.json: the hook wiring, filtered to the hooks actually installed.
+  #    ONE merge: write_manifest records one merge.json, and that record is all
+  #    remove ever takes back out. No modelSettings is written: every dispatch sets
+  #    its own effort. An older install's recorded modelSettings merge stays in the
+  #    manifest, so remove still takes exactly that back out.
   local hooks_installed settings_keys line
   hooks_installed=$(settings_hooks)
   if [[ -n "${hooks_installed// /}" ]]; then
@@ -1796,8 +1840,7 @@ PY
   else
     printf '{}\n' > "$WORK/wiring.json"
   fi
-  pb model-settings "$PH_SPEC" > "$WORK/model-settings.json" 2> "$WORK/model-settings.err"
-  settings_keys=$(py - "$WORK/settings-additions.json" "$WORK/wiring.json" "$WORK/model-settings.json" <<'PY'
+  settings_keys=$(py - "$WORK/settings-additions.json" "$WORK/wiring.json" <<'PY'
 import json, sys
 add = {}
 for p in sys.argv[2:]:
@@ -1812,18 +1855,12 @@ PY
     if [[ -n "${hooks_installed// /}" ]]; then
       ok "merged hook wiring into $SETTINGS"
     fi
-    if [[ " $settings_keys " == *" modelSettings "* ]]; then
-      ok "merged per-model effort defaults (modelSettings) into $SETTINGS"
-    fi
     while IFS= read -r line; do
       [[ -n "$line" ]] && CONFLICTS+=("$line")
     done < <(py -c 'import json,sys
 for c in json.load(open(sys.argv[1]))["conflicts"]:
     sys.stdout.buffer.write(("%s — kept yours (%r); ours would have been %r\n" % (c["path"], c["yours"], c["ours"])).encode("utf-8"))' "$WORK/merge.json")
   fi
-  while IFS= read -r line; do
-    if [[ -n "$line" ]]; then note "$line"; fi
-  done < "$WORK/model-settings.err"
   if [[ -n "${hooks_installed// /}" ]]; then
     # Decision 1: the same line the pre-install screen taught, repeated where the
     # user is standing when they next try to push.
@@ -1920,7 +1957,7 @@ manifest["installed_at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 manifest["repo"] = repo
 
 # Remember the answers, so `update` can apply the SAME ones without asking. An
-# update that quietly swapped your model id or your Serena prefix would be a
+# update that quietly swapped your tool grants or your Serena prefix would be a
 # different install wearing an upgrade's clothes.
 config = manifest.get("config") or {}
 if os.path.exists(ph_path):
@@ -2123,12 +2160,12 @@ tracker_left_alone() {
   return 0
 }
 
-# Gives the two tracker grant tokens in $PH_SPEC the answers the manifest records,
+# Gives the three tracker grant tokens in $PH_SPEC the answers the manifest records,
 # deleting any with none, so a tracker that is not set up decides no grants.
 tracker_grants_as_recorded() {
   py - "$PH_SPEC" "$MANIFEST" <<'PY'
 import json, sys
-TOKENS = ("<tracker-read-tools>", "<tracker-shell-tools>")
+TOKENS = ("<tracker-read-tools>", "<tracker-shell-tools>", "<tracker-write-tools>")
 spec = json.load(open(sys.argv[1]))
 try:
     ph = (json.load(open(sys.argv[2])).get("config") or {}).get("placeholders") or {}
@@ -2288,9 +2325,12 @@ verify_stage() {
   #     not know which repo you mean, and it never wrote those files. They are the
   #     one set of agents no check here can reach — which is why the doc's copy has
   #     the path and this one does not.
+  #
+  #     .md only, as 1c below: a kept copy (x.md.bak) is never loaded and may hold
+  #     any blank at all, so it must not turn a healthy install red.
   heading "1. Are all the blanks filled in?"
   local hits
-  hits=$(grep -rnE '^(name|model|tools):.*<[a-z][a-z-]*>' \
+  hits=$(grep -rnE --include='*.md' '^(name|model|tools):.*<[a-z][a-z-]*>' \
            "$CLAUDE_HOME/agents" "$CLAUDE_HOME/skills" 2>/dev/null || true)
   if [[ -z "$hits" ]]; then
     ok "yes — nothing left unfilled in any name:, model: or tools: line"
@@ -2368,21 +2408,21 @@ PY
     note "  no agents directory to check"
   fi
 
-  # 1c — the two model ids, anywhere in a file. Check 1 above is anchored to
-  #      ^name:/model:/tools: lines under agents/ and skills/, so it could never
-  #      have seen these: the commands name their model tier in PROSE, in a
-  #      directory check 1 does not even look at. Both ids always have a value —
-  #      the prompts default rather than accepting empty — so neither token may
-  #      ever survive in an installed file. Exactly these two, nothing wider: a
+  # 1c — the two RETIRED model-id blanks, anywhere in a file: the stale-install
+  #      detector. No shipped template carries <fast-model-id> or <strong-model-id>
+  #      any more and the installer asks for neither, so one left in an installed
+  #      file is a leftover from an older install that was never brought up to date
+  #      — typically in prose, in commands/, a directory check 1 (anchored to
+  #      ^name:/model:/tools: lines) does not even look at. Exactly these two, nothing wider: a
   #      healthy install legitimately carries dozens of <repo>, <workspace> and <n>
   #      in prose.
   #
   #      .md only, and that is not a loosening. The fill path itself only ever
   #      opens .md (install-lib.py apply_placeholders skips everything else), so a
   #      token anywhere else was never fillable and is not what this asks about.
-  #      It also keeps the check off .playbook-install.json, which RECORDS the two
-  #      token names as the keys of the answers it replays on update — a healthy
-  #      install always contains them there, and a check that is red when nothing
+  #      It also keeps the check off .playbook-install.json, where an older install
+  #      RECORDS the two token names as the keys of the answers it replays on update —
+  #      such an install contains them there and is healthy, and a check that is red when nothing
   #      is wrong teaches the reader to ignore it.
   #
   #      MANAGED ROOTS ONLY — commands/, agents/, skills/, the same fence check 1
@@ -2402,25 +2442,26 @@ PY
   #      can do would ever remove it — so an unfenced check goes red the first time
   #      the user writes one, stays red forever, and the remedy it prints is a lie.
   #      A hard stop needs a remedy that is reachable from where the stop fires;
-  #      inside the managed roots, re-running the installer IS that remedy.
-  heading "1c. Do the commands say which model to use?"
+  #      inside the managed roots, `update` IS that remedy, and it needs no terminal.
+  heading "1c. Are the old model-id blanks gone?"
   local model_hits
   model_hits=$(grep -rlE --include='*.md' '<(fast|strong)-model-id>' \
                  "$CLAUDE_HOME/commands" "$CLAUDE_HOME/agents" "$CLAUDE_HOME/skills" \
                  2>/dev/null || true)
   if [[ -z "$model_hits" ]]; then
-    ok "yes — both model ids were filled in everywhere they are named"
+    ok "yes — no managed file still says <fast-model-id> or <strong-model-id>"
   else
     bad "no — these files still say <fast-model-id> or <strong-model-id>:"
     printf '%s\n' "$model_hits" | sed 's/^/        /'
-    say "      A dispatch reading one of these cannot tell which model tier to use"
-    say "      and will guess, so the cheap tier and the strong tier stop meaning"
-    say "      anything. The value has to be supplied, not deleted."
-    # The remedy has to work from here. Every file this check can name is one the
-    # installer owns, so re-running it fixes them — EXCEPT one it deliberately will
-    # not touch: a file you edited yourself is skip-edited and left alone forever, so
-    # for that one the only remedy is your own editor. Say both, and say which is which.
-    TODO+=("Some installed files still say <fast-model-id> or <strong-model-id> — they are named under 'Do the commands say which model to use?' above. Re-run ./install.sh: it asks for both ids and writes them into every file it manages. If one of those files was listed as 'LEFT ALONE — you edited these yourself', the installer will not rewrite it — open that one and put the id in by hand. The ids you gave last time are in ${CLAUDE_HOME//\\//}/.playbook-install.json under config.placeholders.values.")
+    say "      These are leftovers from an older install. The installer no longer"
+    say "      fills them: a dispatch takes its model from the dispatch-weight ladder,"
+    say "      so a line naming one of these blanks is stale text."
+    # The remedy has to work from here, and `update` asks nothing, so it runs where
+    # this check fires: a script, CI or an agent. It replaces every file it manages
+    # with this version, keeping a changed one beside it as <file>.bak — EXCEPT the
+    # files you are meant to fill in, which it leaves alone. For one of those the only
+    # remedy is your own editor. Say both, and say which is which.
+    TODO+=("Some installed files still say <fast-model-id> or <strong-model-id> — they are named under 'Are the old model-id blanks gone?' above. Run ./install.sh update: it asks nothing and replaces every file it manages with this version, which names no model id, keeping a copy you changed beside it as <file>.bak (then .bak.1, .bak.2 …; an edited skill folder goes to ~/.claude/.playbook-backups/; numbered backups are never pruned). A file it leaves alone (named under 'left alone' in the summary) keeps the blank — open that one and remove the line that names it by hand.")
   fi
 
   # 2 — wiring. Installing a hook is NOT wiring a hook, so this re-reads
@@ -2536,20 +2577,23 @@ print(cfg.get("serena_prefix") or "")
 PY
 }
 
-# backfill_tracker_shell — answer a token that did not exist when these answers
-# were recorded.
+# backfill_tracker_token KEY TOKEN — answer a token that did not exist when these
+# answers were recorded, from the route's KEY in install-lib.py's TRACKER_ROUTES.
+# Called for shell / <tracker-shell-tools> (#123) and write / <tracker-write-tools>
+# (#233).
 #
-# `update` replays what was recorded, and an install predating <tracker-shell-tools>
-# recorded neither a value nor a delete for it. The upgrade rewrites
-# @ticket-analyzer from the current template, which puts the token back, and a token
-# with no recorded answer survives apply-placeholders and lands in the installed
-# file as a literal blank — the silent-strip failure the grant audit exists to
-# remove.
+# `update` replays what was recorded, and an install predating the token recorded
+# neither a value nor a delete for it. The upgrade rewrites the agent (e.g.
+# @ticket-analyzer, @poster) from the current template, which puts the token back,
+# and a token with no recorded answer survives apply-placeholders and lands in the
+# installed file as a literal blank — the silent-strip failure the grant audit
+# exists to remove. So the answer is always the route's value or a delete: never a
+# blank, never a TODO.
 #
 # It is not asked, because it was never a question: it follows from the adapter,
 # which the manifest already records. Same table and same rule as a fresh install.
-backfill_tracker_shell() {
-  local adapter shell
+backfill_tracker_token() {
+  local key="$1" token="$2" adapter val
   # The adapter comes from $SELECTED, NOT from config.tracker.adapter in the
   # manifest, and the difference is not cosmetic. tracker_stage returns early for
   # any adapter with no fields to ask about — gitlab-shape is one — so it never
@@ -2562,16 +2606,15 @@ backfill_tracker_shell() {
   # call sites read.
   adapter=$(sed -n 's/^tracker://p' "$SELECTED" | head -1)
   pb tracker-route "$adapter" > "$WORK/tracker-route.json"
-  shell=$(py -c 'import json,sys;print(json.load(open(sys.argv[1]))["shell"])' \
-          "$WORK/tracker-route.json")
-  py - "$PH_SPEC" "$shell" <<'PY'
+  val=$(py -c 'import json,sys;print(json.load(open(sys.argv[1]))[sys.argv[2]])' \
+        "$WORK/tracker-route.json" "$key")
+  py - "$PH_SPEC" "$val" "$token" <<'PY'
 import json, sys
-path, val = sys.argv[1], sys.argv[2].strip()
+path, val, tok = sys.argv[1], sys.argv[2].strip(), sys.argv[3]
 try:
     spec = json.load(open(path))
 except Exception:
     sys.exit(0)
-tok = "<tracker-shell-tools>"
 # Only ever ADDS a missing answer. A recorded one is the user's, whichever way it
 # went, and overwriting it here would be the replay-what-was-never-decided bug.
 if tok in (spec.get("values") or {}) or tok in (spec.get("delete") or []):
@@ -2656,7 +2699,7 @@ update_mode() {
   had=$(wc -l < "$SELECTED" | tr -d ' ')
 
   # Reuse the answers from the original install. An update that silently changed
-  # your model id or Serena prefix is a reinstall, not an update.
+  # your tool grants or Serena prefix is a reinstall, not an update.
   local prefix
   if prefix=$(load_recorded_config); then
     SERENA_PREFIX="$prefix"
@@ -2665,7 +2708,8 @@ update_mode() {
     # actually asked. This is a hard stop and it must stay ABOVE `stage "Update"`
     # and install_stage_body: a refused update writes nothing.
     contract_gate
-    backfill_tracker_shell
+    backfill_tracker_token shell '<tracker-shell-tools>'
+    backfill_tracker_token write '<tracker-write-tools>'
     ok "reusing the recorded placeholder values and Serena prefix"
   else
     # The legacy path asks one question, and that question is a whole extra stage.
@@ -2906,7 +2950,10 @@ list_mode() {
     printf '\n'
     note "current   = you have the same version this clone ships"
     note "outdated  = this clone has a newer version than the one you installed"
-    note "edited    = you changed it yourself; update and remove both leave it be"
+    note "edited    = you changed it yourself; update replaces it and keeps your copy as"
+    note "            <file>.bak, then .bak.1, .bak.2 … (an edited skill folder goes to"
+    note "            ~/.claude/.playbook-backups/; numbered backups are never pruned;"
+    note "            a file you are meant to fill in stays); remove leaves it be"
     note "missing   = installed once, but the file is gone from disk now"
     note "orphaned  = you installed it, but this clone no longer ships it (renamed or removed)"
     note "available = this clone ships it and you have not installed it"
@@ -2941,6 +2988,7 @@ install_finish() {
 
   _summarise "installed"                   ${INSTALLED[@]+"${INSTALLED[@]}"}
   _summarise "upgraded"                    ${UPGRADED[@]+"${UPGRADED[@]}"}
+  _summarise "replaced — your copy kept"   ${REPLACED[@]+"${REPLACED[@]}"}
   _summarise "adopted"                     ${ADOPTED[@]+"${ADOPTED[@]}"}
   _summarise "removed"                     ${REMOVED[@]+"${REMOVED[@]}"}
   _summarise "left alone"                  ${LEFT_ALONE[@]+"${LEFT_ALONE[@]}"}

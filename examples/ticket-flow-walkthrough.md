@@ -35,10 +35,14 @@ Reads both briefs, does a pinpoint read of `formatFeedTime`, writes `planner.md`
 - **Steps:** add `timezone` to `User` (migration) → expose it on the prefs API + thread it
   into `formatFeedTime` → add a settings control + pass the value through.
 - **Track allocation** (initial dispatch only), in chain order:
-  - data-model specialist — weight: light — one nullable column, nothing reads it yet
-  - backend specialist — weight: heavy — `formatFeedTime` signature changes, 6 callers
-  - frontend specialist — weight: light — one settings control, passes an existing value
-    through
+  - data-model specialist — tier: light (sonnet/medium) — breadth: one nullable column,
+    nothing reads it yet
+  - backend specialist — tier: standard (sonnet/high) — breadth: `formatFeedTime` signature
+    changes, 6 callers; no depth reason, so breadth tops out here
+  - frontend specialist — tier: light (sonnet/medium) — breadth: one settings control,
+    passes an existing value through
+- **Tier request:** the three tiers above; reviewer tier `standard`; `final review: skip —
+  one repo, and the signature change stays backward-compatible inside it`.
 - **Open question for grilling:** default when region unknown?
 - **Final commit message:** `feat(profile): per-user display timezone for activity feed [PROJ-482]`
 - Cuts the branch `PROJ-482_display-timezone` (fetch → main → pull --rebase → branch).
@@ -59,37 +63,55 @@ with what is being decided, in the `grilling` skill's shape:
 
 You answer UTC. It is cheap to reverse: one default in one function, so no deferral is needed.
 
+The same gate shows the tiers and the final-review proposal. You approve them as they stand,
+and the orchestrator writes them into `planner.md` as `approved tier:` lines and
+`approved final review: skip`.
+
 ### 4. Layer specialists, in order
 - **data-model specialist:** adds the `timezone` column via a migration. The handoff records
   *"column `timezone` (string, IANA name, nullable, default NULL → treat as UTC)."*
   Amends → 1 commit. Tests green.
 - **backend specialist:** reads that contract, exposes `timezone` on the prefs endpoint, and
   threads it into `formatFeedTime(ts, tz)`. The handoff records the API field name. Amends.
+  Its handoff opens with the line the orchestrator put in its prompt:
+  `Dispatched: sonnet/high (tier: standard — breadth: formatFeedTime signature changes, 6 callers; pass: initial; ladder: v1)`.
 - **frontend specialist:** adds the settings dropdown, then passes the saved value through.
   Amends.
-- **alignment check** (3 layers touched): column `timezone` ↔ API field `timezone` ↔ UI
-  binding all agree. ✅
+- **`@aligner`, chain mode** (3 layers touched): reads `planner.md` and the three layer
+  handoffs against the one branch. Column `timezone` ↔ API field `timezone` ↔ UI binding all
+  agree, so `aligner.md` says `ALIGNED`. ✅
 
 ### 5–6. Review
-- `@repo-reviewer` (one repo, so one reviewer): all ACs met, tests pass, branch is 1 commit,
-  convention OK. Drafts the PR description. Per-repo verdict: APPROVE. Proposed re-pass
-  weights: none — that section is filled only on `REQUEST CHANGES`. Had a missed
+- `@repo-reviewer` (one repo, so one reviewer), at the reviewer tier `standard` — the highest
+  tier any track ran at, read from each handoff's `Dispatched:` line. Its prompt says
+  `final: yes`, because the gate skipped the judge. All ACs met, tests pass, branch is 1
+  commit, convention OK. Drafts the PR description, ending in the closing line (step 7).
+  FINAL verdict: APPROVE. Proposed re-pass
+  tiers: none — that section is filled only on `REQUEST CHANGES`. Had a missed
   `formatFeedTime` caller sent the backend back, it would propose
-  `backend specialist — weight: heavy — <criterion>`.
-- `@release-reviewer`, the judge, dispatched by the session next: checks consumers of
-  `formatFeedTime` across repos. The change is backward-compatible (tz optional). No
-  downstream break. Reconciles the one per-repo verdict and writes the final one to
-  `repo-reviewer.md`. A re-pass would be dispatched on the heavier of the proposal and its
-  own weight, never below the tier the backend last ran at.
+  `backend specialist — tier: standard (sonnet/high) — breadth: <criterion> — cause: agent — needs-user: yes`,
+  and the session would ask you before the re-pass (`pass: review-fix 1`) — one tier up for
+  the agent at fault
+  would be `heavy`, and that step up is yours to approve.
+- The judge was skipped, so the session writes `repo-reviewer.md` as a copy of the one
+  per-repo verdict.
 - Final verdict: APPROVE.
 
 ### 7. Land
-- The orchestrator harvests the handoffs. Zero `gotcha` memories: the one trap, formatting
+- The orchestrator drafts from the handoffs. Zero `gotcha` memories: the one trap, formatting
   in components, is already in memory. Then one `feature` memory: *"Per-user timezone lives
   on `User.timezone` (IANA, null=UTC); feed formatting stays centralized in
-  `formatFeedTime(ts, tz)`; default unknown-region = UTC (decided PROJ-482)."*
+  `formatFeedTime(ts, tz)`; default unknown-region = UTC (decided PROJ-482)."* You approve the text and
+  `@memory-writer` writes it.
+- One closing comment for the ticket: what shipped, the branch and its head sha. You approve
+  the exact text and `@poster` posts it. The comment never closes the ticket.
+- The PR description ends with the tracker's closing line. On GitHub that is `Closes #<id>`,
+  and merging the PR closes the ticket. A tracker with no closing keyword gets
+  `Ref: PROJ-482` instead, and you close the ticket yourself.
 - Handoff files stay on disk as scratch space until you delete them.
-- The agent pushes the branch, because this repo is allowlisted. **You** open the PR.
+- `@git-operator` pushes the branch, because this repo is allowlisted: the session's own git
+  goes to it, while the planner and the specialists ran theirs under their own charters.
+  **You** open the PR.
 
 ---
 
@@ -97,5 +119,5 @@ You answer UTC. It is cheap to reverse: one default in one function, so no defer
 - The memory hit in step 2 stopped a whole class of mistake (formatting in components)
   before design even started.
 - The planner never touched code or memory. The reviewers never touched code.
-- The branch is one commit. Besides the code, the only durable artifact is one `feature` memory, and
-  it will answer the *next* timezone question in one query.
+- The branch is one commit. Besides the code, the durable artifacts are one `feature` memory and one closing comment on the
+  ticket, and the memory will answer the *next* timezone question in one query.

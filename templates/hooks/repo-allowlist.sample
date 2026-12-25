@@ -1,11 +1,12 @@
 # ~/.claude/repo-allowlist
 #
 # The answers you have given, one line per repo. Install this file EMPTY — comments
-# only — and add a line the first time a repo asks you for one.
+# only. A line is added the first time a repo asks you for one: by your own hand, or by
+# the bootstrap or adoption, which show you the exact line and add it only after your yes.
 #
 # It lives in ~/.claude/ and NOT in any repo, on purpose: a file inside the project is
-# one the agent can write, and a guardrail the model can switch off is a suggestion with
-# extra steps. PHILOSOPHY.md §5 is "enforced by the harness, not by trust".
+# one the agent edits as ordinary work, and a guardrail the model can switch off is a
+# suggestion with extra steps. PHILOSOPHY.md §5 is "enforced by the harness, not by trust".
 #
 # NOT LISTED MEANS NO TO ALL THREE. That is the whole design — a new repo is safe with no
 # action from you, and a live project stays safe by omission rather than by being

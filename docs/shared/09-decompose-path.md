@@ -24,19 +24,20 @@ different problems.
 ```
 @planner (slice-count > 1)
         │
-   /to-spec        restate the plan as a slice-ready spec: name the testing seams
+@planner SPEC      runs to-spec: restate the plan as a slice-ready spec: name the testing seams
         │          and the behaviour boundaries to slice along
-   /to-tickets     split into independent vertical slices; render a SLICE BOARD
-        │          (dependency waves + a DAG) → YOU approve or edit
+@planner SPEC      then to-tickets: split into independent vertical slices; render a SLICE BOARD
+        │          (dependency waves + a DAG + each slice's tier) → YOU approve
+        │          or edit; approving the board approves the slice tiers
         │
    sequential slices   each slice = a thin COMPLETE path through the layers it needs
    (main checkout)     (layer-1 → layer-2 → …), built by @slice-* agents one slice at a
         │              time, each on its own branch <TICKET-ID>_<slug>-slice-<N>, cut
-        │              from the previous slice's — each dispatched on its own weight
+        │              from the previous slice's — each dispatched on its own tier
         │
 @aligner          cross-slice drift gate (read-only): do the slices agree on shared
-        │          names/types/contracts/signatures? comments only — and it weighs
-        │          any drift fix it sends back
+        │          names/types/contracts/signatures? comments only — and it tiers
+        │          any drift fix it proposes; the step up is asked, never automatic
 @integrator       for each repo, fast-forward the single final branch to the last
         │          slice branch, then collapse to ONE commit per repo
 @integration-tester   tests the COMBINED behaviour no single slice proves alone;
@@ -47,16 +48,17 @@ different problems.
 
 The two steps that produce the board ship as skills:
 [`to-spec`](../../templates/skills/to-spec/SKILL.md) and
-[`to-tickets`](../../templates/skills/to-tickets/SKILL.md). `/start-ticket` dispatches both,
-so neither sets `disable-model-invocation` — the field would stop the path at the dispatch.
+[`to-tickets`](../../templates/skills/to-tickets/SKILL.md). `/start-ticket` dispatches `@planner` in SPEC mode, which
+runs both, so neither sets `disable-model-invocation` — the field would stop the path at the dispatch.
 
 Every agent named above ships as a template:
 [`slice-layer-specialist`](../../templates/agents/slice-layer-specialist.md) (generated one
 per layer of your chain by [`/adapt-to-stack`](11-adapting-to-your-stack.md), whether or not
 you ever decompose), [`aligner`](../../templates/agents/aligner.md),
 [`integrator`](../../templates/agents/integrator.md) and
-[`integration-tester`](../../templates/agents/integration-tester.md). The other three are not
-installed by the normal setup, because none of them runs on the sequential path.
+[`integration-tester`](../../templates/agents/integration-tester.md). The installer adds the
+other three with `/start-ticket`, which names them. `@aligner` also runs on the sequential
+path, in chain mode, when two or more layers were touched.
 
 ---
 
@@ -81,13 +83,13 @@ How a run goes:
 1. **Order.** Slices run in the slice board's order: wave 1 first, then by slice number.
    The board's waves follow its dependency graph, so a slice never runs before a slice it
    depends on.
-2. **One branch per slice.** For each slice, and each repo it touches, the orchestrator
-   checks out `<TICKET-ID>_<slug>-slice-<N>`. It cuts that branch from the repo's previous
+2. **One branch per slice.** For each slice, and each repo it touches, the session has
+   `@git-operator` check out `<TICKET-ID>_<slug>-slice-<N>`. That cuts the branch from the repo's previous
    slice branch, or from the final branch `<TICKET-ID>_<slug>` for the first slice in that
    repo. It checks that `git status` is clean, then dispatches the slice's specialists in
    chain order. A slice layer with no slice specialist gets the
    [fallback dispatch](../../templates/skills/dispatch-weight/SKILL.md) instead, carrying the
-   slice overrides. They commit on that branch. Each specialist checks that the expected branch
+   slice overrides and the slice's tier, with model and effort set from its ladder row. They commit on that branch. Each specialist checks that the expected branch
    is checked out before its first write, and stops if it is not.
 3. **Strictly in turn.** The next slice starts only after the previous slice's last
    specialist has returned.
@@ -96,9 +98,12 @@ How a run goes:
 5. **The integrator collapses the chain.** Per repo, it fast-forwards the final branch to the
    last slice branch, collapses that to one commit, and deletes the slice branches.
 
-**Fixes.** A drift fix from `@aligner` commits on the chain tip in that repo. A fix after the
+**Fixes.** Every fix is asked first. A drift fix from `@aligner` carries its own tier, with
+model and effort from its ladder row, and commits on the chain tip in that repo. A fix after the
 integration tests goes on a fresh slice branch cut from the final branch, and then back
-through `@aligner` and `@integrator`. Later slices are never rebased.
+through `@aligner` and `@integrator`. So that the tree is clean for that branch, the
+integration tester first parks its tests in the ticket's handoff folder, and puts them back
+when it runs again. Later slices are never rebased.
 
 ---
 
@@ -110,20 +115,19 @@ through `@aligner` and `@integrator`. Later slices are never rebased.
   names, types, and contract members across slices before integration.
 - **Combined acceptance criteria** get their own tests (`@integration-tester`) because a
   behaviour that emerges from two slices together isn't covered by either slice alone.
-- **Every dispatch is weighed on its own**, this path's two included: each slice at its
+- **Every dispatch is tiered on its own**, this path's two included: each slice at its
   initial dispatch, and the **drift fix** after `@aligner` reports that slices disagree. The
   drift fix is the site to watch here — nothing upstream planned it, so there is no plan to
-  inherit a weight from, and *"the slices disagree about a shared contract"* is close to the
-  definition of a heavy change. The rule is the `dispatch-weight` skill
+  inherit a tier from, and *"the slices disagree about a shared contract"* is a depth reason.
+  The rule is the `dispatch-weight` skill
   ([`../../templates/skills/dispatch-weight/`](../../templates/skills/dispatch-weight/SKILL.md)),
   the same one the sequential path runs; the reasoning is
-  [07](07-the-flows.md#model-escalation-cheap-by-default-escalated-by-weight). `@aligner`
-  weighs the drift fix it routes. **`@integrator` and `@integration-tester` take no weight —
-  but not because they do not edit.** Both do: the integrator collapses commits, and the
-  integration tester writes cross-slice tests and amends them into each repo's commit. They
-  take no weight because each already pins the **strong tier as its floor**, and a weight may
-  only raise a floor. Check that before excluding an agent from this rule; *"it is not really
-  an implementer"* is the wrong test, and it is wrong about both of these.
+  [07](07-the-flows.md#dispatch-tiers-model-and-effort-from-one-ladder). `@aligner`
+  tiers the drift fix it routes, and the session asks before dispatching it.
+  **`@integrator` and `@integration-tester` are tiered like any other dispatch** — both
+  edit: the integrator collapses commits, and the integration tester writes cross-slice tests
+  and amends them into each repo's commit. Neither pins a model any more, so each dispatch
+  sets both dials from its tier's row.
 
 ---
 

@@ -10,7 +10,8 @@ input   a JSON array of stored memories, as the memory server returns them: id, 
         git repo.
 main    per repo, from the "Main branch per repo" table in <dir>/CLAUDE.md, else from
         refs/remotes/origin/HEAD. Neither: a "main branch unknown" row, never a guess.
-checks  a-source-files  each source_files path exists, case-exact, in the main tree
+checks  a-source-files  each source_files path exists, case-exact, in the main tree (a
+                        contract's path may be in another workspace repo's main tree)
         b-code-symbol   each backticked code symbol in content is on main (git grep -w)
         c-lint          lint.py re-run on the memory as a create (FAIL lines only)
         d-duplicate     same type, and a similar title or a shared source_files path
@@ -180,7 +181,21 @@ def _repo_for(mem, workspace, table, cache):
     return cache[path], None
 
 
-def check_source_files(repo, files):
+def _other_repos(repo, workspace, table, cache):
+    """The other workspace repos with a known main branch: where a contract's far side lives."""
+    others = []
+    for entry in [""] + sorted(os.listdir(workspace)):
+        path = os.path.join(workspace, entry) if entry else workspace
+        if not _is_repo(path):
+            continue
+        if path not in cache:
+            cache[path] = Repo(path, entry or os.path.basename(os.path.normpath(workspace)), table)
+        if cache[path] is not repo and cache[path].ref is not None:
+            others.append(cache[path])
+    return others
+
+
+def check_source_files(repo, files, others=()):
     rows = []
     tree_files, tree_dirs, lower = repo.tree()
     for path in files:
@@ -201,8 +216,8 @@ def check_source_files(repo, files):
                          "update source_files to '%s'" % new))
         elif how == "deleted":
             rows.append(("'%s' deleted on %s" % (path, repo.label),
-                         "update source_files, or mark the memory obsolete"))
-        else:
+                         "update source_files, or mark it obsolete if another memory replaced it"))
+        elif not any(p in o.tree()[0] or p in o.tree()[1] for o in others):
             rows.append(("'%s' not found on %s and never was" % (path, repo.label),
                          "fix the path in source_files"))
     return rows
@@ -295,7 +310,10 @@ def run(mems, workspace, lint, vocab, sym_rx, ratio):
                 rows.append((mid, "setup", repo.label,
                              "add the repo to the Main branch per repo table in CLAUDE.md"))
             else:
-                rows += [(mid, "a-source-files") + r for r in check_source_files(repo, files)]
+                others = []
+                if "contract" in lint.type_tags(m.get("tags"), vocab):
+                    others = _other_repos(repo, workspace, table, cache)
+                rows += [(mid, "a-source-files") + r for r in check_source_files(repo, files, others)]
                 rows += [(mid, "b-code-symbol") + r for r in check_code_symbols(repo, symbols)]
         for level, rule, reason in lint.lint_create(m, vocab):
             if level == "FAIL":

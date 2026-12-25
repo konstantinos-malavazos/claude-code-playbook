@@ -84,8 +84,9 @@ Serena opt-out.
 - Commit: `<type>(<scope>): <imperative summary> [<TICKET-ID>]`
   - `<type>` ∈ `feat` | `fix` | `chore` (anything else → ASK)
   - `<scope>` = <YOUR SCOPE CONVENTION — e.g. the component/module touched>
-- **One commit per branch per repo** — amend-as-you-go. (Details in the
-  `commit-conventions` skill.)
+- **One commit per branch per repo** — amend-as-you-go. One exception: a QA fix or a later
+  chart `make` ticket on an already pushed branch adds a new commit; a merged branch gets a
+  new branch. (Details in the `commit-conventions` skill.)
 
 ## The tracker
 
@@ -95,11 +96,12 @@ this blocked?*) and let that file answer it.
 
 **Ask before writing anywhere other people can see it.** The adapter declares whether its
 tracker is a shared place. Where it is, every write (comments, transitions, field edits,
-assignments) needs my **explicit** approval, with the exact payload shown first. The
-`block-mcp-writes` hook enforces this only for an MCP-based adapter; a CLI-based one (`gh`,
-`glab`) writes through the shell, which no hook checks, so there the rule holds by
-instruction alone. Where it is not — a private repo nobody else
-reads — write freely. A **public** personal repo counts as shared.
+assignments) needs my **explicit** approval, with the exact payload shown first. An
+approved write is posted by `@poster`, word for word. On an MCP-based adapter the
+`block-mcp-writes` hook refuses every write, the poster's included, so there you post the
+approved text yourself. A CLI-based one (`gh`, `glab`) writes through the shell, which no
+hook checks, so there the rule holds by instruction alone. Where it is not shared — a
+private repo nobody else reads — write freely. A **public** personal repo counts as shared.
 
 ## Git rules
 
@@ -150,6 +152,10 @@ long a run takes, run it at the tool's maximum; if the tool stops it, find what 
 running by its command line, not by the PID you started, stop the whole tree
 (`taskkill /T /F` on Windows), check nothing is left, and name what you stopped in the
 hand-back.
+
+## Orchestrator mode
+
+Every flow turns on the `orchestrator-mode` skill at its step 0. Outside a flow, when the work spans several steps, files or repos, offer it once — *turn on orchestrator mode?* — and switch only on a yes. Never switch by yourself.
 
 ## End-of-session writeback
 

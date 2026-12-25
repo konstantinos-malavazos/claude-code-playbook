@@ -106,6 +106,22 @@ does not:
 
 - `title` ≤ 500 · `description` ≤ 5000 · `code` ≤ 50000 · `language` ≤ 100 · `tags` ≤ 10
 
+## Update, obsolete and recent memories
+
+**Update** — `update_memory` with the memory's id and only the fields that change:
+
+```
+mcp__forgetful__execute_forgetful_tool(
+  tool_name="update_memory",
+  arguments={"memory_id": <id>, "title": "..."}
+)
+```
+
+**Mark obsolete** (with `superseded_by`) and **page through recent memories**
+(`get_recent_memories`): this file does not give their arguments. Before the first call, read
+`how_to_use_forgetful_tool` for that tool (`discover_forgetful_tools` names the obsolete one).
+Never guess a signature.
+
 ## Strict enums — case-sensitive, exact
 
 `Entity.entity_type`: `Organization` | `Individual` | `Team` | `Device` | `Other`

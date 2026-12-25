@@ -25,6 +25,11 @@ is reopened here** — if cutting turns up a decision that was wrong, say so and
 the backwards step, it is one deliberate step, and it is the human's to take. It is never a
 judgement you make while writing tickets.
 
+## Step 0 — orchestrator mode
+Load the `orchestrator-mode` skill before anything else. It holds for this whole run.
+Inline in this flow: the three-precondition check, the map read (one whole-graph fetch over the map's children), the handover-task lookup, the board and its edit loop, the poster-batch draft and gate, the whole-graph fetch over the new ids, the picture file, the checkpoint line.
+Dispatched in this flow: tracker writes (every unit, mark blocked, the handover close) → @poster, code questions → @serena-lookup, a missing `.gitignore` line → general-purpose (a light writer). Anything not listed inline is a dispatch.
+
 ## Before the first step
 
 Three things must already exist. Check all three before cutting anything.
@@ -32,7 +37,7 @@ Three things must already exist. Check all three before cutting anything.
 | | Where it comes from | If it is missing |
 |---|---|---|
 | **The smallest version** — one sentence | the map's Notes, written by the kill gate in stage 1 | **Stop.** It is the source of every unit. Without it you will cut from the decisions, which is the one thing this stage must not do. |
-| **A closed map** | charting, stage 2 | **Stop.** Constraints are copied out of it, and copying is only safe while one of the two copies cannot change. |
+| **A closed map** — done, not abandoned. On a local-markdown tracker that is line 1 of `map.md` reading `State: closed — done, <date>` | charting, stage 2 | **Stop.** Constraints are copied out of it, and copying is only safe while one of the two copies cannot change. |
 | **A scaffolded repo** | the bootstrap, stage 3 | **Stop.** Tickets written against an empty repo name paths that do not exist. |
 
 **Do not fill a gap by writing the sentence yourself.** A missing smallest version is not an
@@ -44,9 +49,10 @@ Cutting never names a tracker and never writes a raw CLI call. It states an inte
 contract's vocabulary, and the one installed adapter doc at `~/.claude/tracker.md` answers
 it. One tracker in context, never four.
 
-The verbs this stage uses: **create · read · list · close · edit body · label · mark blocked**, and the
-composed **whole graph**. Nothing here branches on which tracker is underneath. Where a
-tracker lacks a verb natively the adapter fakes it, and you are never told.
+The verbs this stage uses: **create · read · list · close · mark blocked**, and the composed
+**whole graph**. Nothing here branches on which tracker is underneath, but for the file paths
+a local-markdown batch names (step 6). Where a tracker lacks a verb natively the adapter fakes
+it, and you are never told.
 
 ## The seven steps
 
@@ -104,7 +110,8 @@ cannot return *no* is not a bar. The rule above is this stage's own.
 Order is a **fact about the work** — *"tick a habit off"* cannot come before *"add a
 habit"* — so it is recorded, never implied by position in a list.
 
-> **Each real dependency is a plain line in the unit's body: `needs #6 first`.**
+> **Each real dependency is a plain line in the unit's body: `needs <ref> first`, the id in
+> the tracker's reference form — `needs #6 first` on GitHub.**
 > **That line is the truth.** Everything else is a picture of it.
 
 Only real ones. *Would be nicer to do this first* is not a dependency; **cannot be built
@@ -149,6 +156,7 @@ Smallest version: "add a habit and tick it off each day, on my phone"
 **⚠ Unit 4 traces to no phrase.** Cut it, or change the sentence out loud.
 
 Reorder · merge · split · drop · rewrite. Nothing exists in the tracker yet.
+Approving this also closes #14 "Run /cut-backlog (fresh session)".
 ```
 
 **The numbers are board positions, not ticket ids.** No ids exist until step 6, and saying
@@ -157,7 +165,7 @@ otherwise invites the human to reference a number that will not survive.
 **Before rendering, look for an open task titled exactly Run /cut-backlog (fresh session)** —
 the bootstrap opened it when it went green. If there is one, the board's last line names it,
 by id and title, as closing on approval, so approving the board approves that close. If there
-is none, carry on.
+is none, the board carries no such line: carry on.
 
 > **This is a hard stop, and it is deliberate.** Do not create anything, do not create the
 > first one *"to get started"*, and do not treat a nod at the plan as approval of the board.
@@ -172,19 +180,62 @@ including the traces. A merge or a split changes what points at what.
 
 ### 6 — Create every ticket at once
 
-On approval, create them all, in one burst, with no further check-ins. After the creates,
-close the handover task the board named, in the same burst.
+On approval, draft **one poster batch** (`orchestrator-mode`, Where work goes) into
+`<workspace>/.claude/handoffs/cut-backlog/poster-batch-6.md`, writing the file anew, and
+dispatch @poster at `light`, with the batch file's path and its folder. It holds one item per
+unit (create ticket), one item per `needs …` line (mark blocked), and last, where the board
+named a handover task, the item that closes it. Each item is one write: its intent, its target
+and its exact text.
 
-Two rules about *what* you create:
+**Whether the board approval is enough depends on the tracker**, and the adapter says which
+kind it is:
+
+- **Private:** the board approval is the payload approval. Add the line
+  `approved: yes — <who/when>` to the file yourself and dispatch, with no further check-in.
+- **Shared** (a public repo counts): show the batch exactly as it will post, ask, and add the
+  line only on a yes. The poster refuses a batch without it.
+
+**On a local-markdown tracker** each item names its file path. A unit's file goes in `issues/`
+beside the product's `map.md`, its number one past the highest there has ever been in that
+folder, and the create item's text is the whole ticket file. No file there can be unlinked
+from the map: the map's `State: closed` line is what keeps the units from reading as its open
+children.
+
+Three rules about *what* you create:
 
 - **Standalone, never children of the map.** Charting's frontier query asks *which children
   of the map are open?*. Work units filed as children turn that query into a list of jobs,
   and a closed map with a dozen open children reads as a map that never finished.
-- **In dependency order** — every blocker before the thing it blocks. That way each id a
-  body needs already exists when you write it, and no unit needs a second pass to fill in
-  its `needs #…` line.
+- **In dependency order, with placeholders for the ids not yet created.** Every blocker
+  comes before the thing it blocks. Each unit's item declares `key: unit-<board number>`, and
+  a body that needs another unit writes `needs #{unit-<n>} first`, naming a unit placed
+  earlier in the file. The poster fills every placeholder in the one run, in the tracker's
+  reference form (`needs #{unit-1} first` posts as `needs #6 first` on GitHub). No unit needs
+  a second pass, and no second batch.
+- **The handover close is an explicit item.** `close #<id>` names the handover task by its
+  literal id, the one the board named. No pull request will close it, so nothing else does.
+  The poster closes nothing without that item, and never deletes.
 
-Each ticket carries five things. Board unit 2, once board unit 1 has been created as `#6`:
+**The new ids come from the `keys:` line the poster returns**, the key-to-id map in
+`poster.md`. On `done`, go on to step 7.
+
+- **If the poster returns `blocked`** (on an MCP tracker the hook refuses the write), show the
+  user the reason and the items under the last `## Unposted` of `poster.md`, to post by hand in
+  file order. A `#{<name>}` still there takes the id `poster.md` lists for it, or that of the
+  ticket they have just made for it, and they give you the new ids. **Once they say they pasted
+  it, read the tracker back yourself** — a gate read, inline — for each item's text or state.
+  All there → go on as after `done`. Otherwise say what is missing, make no further tracker
+  write, and end with the `next-steps` block naming it.
+- **If the batch fails part-way**, read `poster.md` in the batch's folder. Re-draft only the
+  items under its last `## Unposted`, with the real ids in place of any placeholder whose
+  creator posted. That is a new payload: on a shared tracker show it again and ask again.
+  Never send the same batch twice, and never change an item's text to get it through.
+- **`partial` with nothing under `## Unposted`** means the stored text or state differs from
+  what was sent. Show the user its `stopped at:` line, make no further tracker write, and end
+  with the `next-steps` block naming it.
+
+Each ticket carries five things. Board unit 2, as it posts on GitHub once board unit 1 has been
+created as `#6` (the draft carries `needs #{unit-1} first`):
 
 **Title:** `Tick a habit off for today`
 
@@ -209,7 +260,7 @@ Where this came from
 |---|---|
 | **The title** | the unit, short |
 | **What you can do when it is done** | one sentence, first line |
-| **The dependency line** | `needs #6 first`, or nothing |
+| **The dependency line** | `needs <ref> first`, or nothing |
 | **The constraints, copied in** | the decisions that bind **this** unit |
 | **`Where this came from`, at the bottom** | the map, and which decision each constraint came from |
 
@@ -223,8 +274,9 @@ analyzer acts on. It earns its place by making a copied constraint **falsifiable
 it, *"Storage: SQLite"* is either a decision or a typo and nothing on the page says which.
 
 **One line, `From map #N`, and no parent link** — `N` is the map issue's number, found by
-its `:map` label; in this fresh repo it is `#1`. The history stays recoverable; the map's
-tooling still does not see them.
+its `:map` label; in this fresh repo it is `#1`. A local-markdown map has no number: the line
+reads `From map <effort-slug>`, the name of the folder holding `map.md`. The history stays
+recoverable; the map's tooling still does not see them.
 
 A single work ticket can also come from [the feature gate](../add-feature/SKILL.md) rather
 than a map. It has the same five parts, and its trace line reads `From feature #N — <name>`.
@@ -234,7 +286,8 @@ than a map. It has the same five parts, and its trace line reads `From feature #
 Two representations, both derived from the body lines you just wrote, and neither of them the
 truth.
 
-**Record each dependency with *mark blocked*.** One call per `needs #…` line. What the
+**Each dependency is recorded with *mark blocked*.** One item per `needs …` line, already in
+step 6's batch with placeholders in its target, so nothing here posts again. What the
 adapter does with it — a native edge, a fallback — is not your business and you are not told.
 
 Then draw it:
@@ -242,14 +295,14 @@ Then draw it:
 > **Ask for the whole graph over the units you just created, fill the data slot in
 > `~/.claude/dependency-graph.html`, write it to `.claude/dependency-graph.html`, ensure
 > `.claude/*` (not `.claude/`) is in the repo's `.gitignore` **with `!.claude/agents/` and
-> `!.claude/skills/` beside it**, and open it — one command. Set the slot's `startCommand`
-> to `/start-ticket {n}`, with your tracker's key prefix where ids carry one
-> (`/start-ticket ABC-{n}`).**
+> `!.claude/skills/` beside it**, and print the page's path for the user to open. Set the
+> slot's `startCommand` to `/start-ticket {n}`, with your tracker's key prefix where ids carry
+> one (`/start-ticket ABC-{n}`).**
 
 The page's own header comment carries the data-slot schema and the two rules that fail
 silently. Read them there.
 
-Four things about a backlog in particular:
+Five things about a backlog in particular:
 
 - **Name the units when you ask.** *The whole graph* takes two scopings — the children of a
   parent, **or a named set of tickets** — and a backlog has no parent, which is step 6's
@@ -267,7 +320,7 @@ Four things about a backlog in particular:
 - **It gets the legend only.** The sidebar's *Not yet specified* and *Out of scope* sections
   belong to a map. The page omits them when they are absent — nothing to configure.
 - **The `blockedBy` *edges* come from the ticket bodies. The *states* on them come from the
-  tracker.** Which unit needs which is a `needs #…` line you wrote, and the page does not
+  tracker.** Which unit needs which is a `needs …` line you wrote, and the page does not
   care who derived it. That is the data slot doing its job, and it is what keeps the body
   the truth. But each blocker also carries `"state"`, and a body line cannot know that: it
   is a sentence, not a reading. Take it from the graph you just fetched. Here every unit is
@@ -295,6 +348,7 @@ Everything after this is the shared pipeline. Do not start the first ticket. Han
 `/start-ticket` and stop.
 
 **Then the `next-steps` block.** The ticket ids you created and the id of the **first unit in
-order**; nothing to commit, because this stage writes to the tracker and not to the repo;
-`/start-ticket` with that first id filled in; and a fresh session, because a work unit is
-sized to one.
+order**; what is left uncommitted — nothing where the tickets are on a hosted tracker, since
+this stage writes to the tracker and not to the repo, but name the `.gitignore` line if you had
+it added, and on a local-markdown tracker the new and changed ticket files; `/start-ticket`
+with that first id filled in; and a fresh session, because a work unit is sized to one.

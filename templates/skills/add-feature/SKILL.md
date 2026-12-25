@@ -29,6 +29,18 @@ is how to run it.
 **Worked example, used throughout:** a game prototype that passes the seam. The user wants
 a **daily challenge** — one generated level a day, the same for everybody.
 
+## Step 0 — orchestrator mode
+Load the `orchestrator-mode` skill before anything else. It holds for this whole run.
+Inline in this flow: the closed `:feature` search, the open-map search, the destination read, the Serena-verdict read, seam check 6, the label check, the six questions, reading the lookup reports, the build-or-kill ask, the poster-batch draft and gate, the read-back of a hand-posted batch, the checkpoint line.
+Dispatched in this flow: the seam checks → the seam checker (general-purpose, defined in the `bootstrap` skill), code questions → @serena-lookup (a general-purpose reader where the Serena verdict is *no*), the run that settles hard kill 2 → general-purpose (read-only), the outward search → the research agents the `research` skill describes, tracker writes → @poster. Anything not listed inline is a dispatch.
+
+This gate changes no code and no doc, so its review is your yes to the batch and the poster's
+read-back.
+
+This run's files go in `<workspace>/.claude/handoffs/add-feature-<project>/`, where
+`<project>` is the repo folder's name: `seam-report.md`, `research.md` (the outward search),
+`poster-batch.md` and `poster.md`.
+
 ## Before the first question
 
 **Search the closed `<LABEL-PREFIX>:feature` issues.** Every verdict this gate ever gave is
@@ -48,10 +60,23 @@ Nothing found is the normal case. Carry on.
 
 ## The seam check — read-only
 
-**Run the eight seam checks**
-([`docs/solo/01-the-solo-path.md`](../../../docs/solo/01-the-solo-path.md#the-seam--where-the-solo-path-stops))
-and **change nothing**. This gate judges features for a product that is set up. It never
-sets one up. Then look for an open `<LABEL-PREFIX>:map` issue, found by its label.
+The seam has eight checks
+([`docs/solo/01-the-solo-path.md`](../../../docs/solo/01-the-solo-path.md#the-seam--where-the-solo-path-stops)).
+**Change nothing.** This gate judges features for a product that is set up. It never sets one
+up.
+
+**Dispatch the seam checker** (the `bootstrap` skill's definition), with this run's handoff
+folder, on seven of them: 1, the stack is named; 2, the stub builds and runs (here, the code
+as it stands); 3, the layer chain and the settled names are declared; 4, Serena matches the verdict; 5, the tracker
+adapter matches this project; 7, the two memories exist; 8, the layer specialists exist. A row
+it reports as `skipped` counts as holding.
+
+**Check 6, the backlog exists, you read yourself** — a tracker read, inline. It holds when at
+least one work ticket, open or closed, carries a `From map #N` line (on a local-markdown
+tracker, `From map <effort-slug>`) under *Where this came from*: `/cut-backlog` writes that line
+only on a board you approved.
+
+Then look for an open `<LABEL-PREFIX>:map` issue, found by its label.
 
 | Seam | Open map | What you do |
 |---|---|---|
@@ -79,7 +104,7 @@ them as a form, and do not answer any of the human-owned ones yourself.
 | 4 | What is the hard part, in **this** code? | `@serena-lookup` | **yes — cold** |
 | 5 | What does it cost you if you never build it? | human | no |
 
-**Question zero is asked first, before anything is dispatched**, so no lookup has returned
+**Question zero is asked first, before any lookup is dispatched**, so no lookup has returned
 when the user answers it. Read the destination first — from the memory *what this project
 is and who it is for*, or from the map's Notes — and quote it in the question. The user
 judges the feature against what the project already recorded, not against a destination
@@ -110,10 +135,15 @@ open decisions are what the route turns on.
 Three dispatches, each answering one question. **State each one's role in one line as you
 dispatch it** — that line plus the named agent or skill is the whole persona.
 
+**Before the inward lookups**, read the Serena verdict line in the repo's `CLAUDE.md`. On
+*yes*, run `check-code`, then dispatch `@serena-lookup`. On *no*, Serena has no index to read:
+dispatch `general-purpose` at `light` instead, read-only, under escape 1 of the `code-access`
+skill (the code is not indexed by Serena), and have it name that escape in its report.
+
 | Dispatch | At | Role, in one line |
 |---|---|---|
 | `@serena-lookup` | Q2 | an inward reader answering *does the product already do this?* |
-| `/research` subagent | Q2 | an outward searcher answering *is there a library or a known pattern for this?* |
+| `/research` subagent | Q2 | an outward searcher answering *is there a library or a known pattern for this?* — tier `standard`, model and effort set explicitly from that row of the `dispatch-weight` ladder |
 | `@serena-lookup` | Q4 | an inward reader answering *what in this code depends on, or would have to change for, this?* |
 
 Give each a **question, not a topic** — *"is there a daily or date-seeded level anywhere,
@@ -126,9 +156,10 @@ and what generates levels?"*, not *"look at level generation"*.
 **They run cold, and that is the point.** A fresh agent never heard the enthusiasm, so it
 cannot mirror it.
 
-**The interview carries on while they run, so you own checking on them** — at each multiple
-of the expectation you stated when you dispatched. A lookup that never came back is not a
-verdict of "nothing found", and the Q2 lookup arms hard kill 2.
+**The interview carries on while they run, so you own checking on them.** Tell the user how
+long you expect each to take as you dispatch it, and check at each multiple of that. A lookup
+that never came back is not a verdict of "nothing found", and the Q2 lookup arms hard kill 2.
+The outward search writes its findings to `research.md` in this run's handoff folder.
 
 In the example, the Q2 lookup returns `LevelGen.seed()` at its `file:line` — levels are
 already generated from a seed — and **no scheduler**: nothing in the game runs on a date.
@@ -148,8 +179,10 @@ how much the user wants the feature.
 
 **"Found something close" is not hard kill 2.** `LevelGen.seed()` is half the feature, not
 the feature: it becomes a constraint on the build, never a kill. Kill 2 fires only when the
-thing the user asked for is already there and working — check by running it when the
-lookup's sites leave any doubt.
+thing the user asked for is already there and working. When the lookup's sites leave doubt,
+dispatch `general-purpose` at `standard`, read-only: it runs only the build, run and test
+commands `CLAUDE.md` names, edits no file, and reports whether the thing works. A doubt that
+survives that run is not a kill.
 
 **When one fires, say so plainly and stop weighing.** Do not offer ways to rescue it, and do
 not carry on to the next question hoping it balances out. Record it and go to the verdict.
@@ -166,6 +199,54 @@ in either direction. Choosing a new destination is adoption's job, so stop, reco
 **Always, on every outcome — build, kill, or reroute.** Create one issue labelled
 `<LABEL-PREFIX>:feature`, then *close* it at once. It is a record, not a ticket: nothing is
 worked from it, and the route's own tickets carry the work.
+
+**You do not post it. @poster does, from one batch you draft** (`orchestrator-mode`, Where work
+goes) into `poster-batch.md` in this run's handoff folder, writing the file anew. Each item is
+one write: its intent, its target and its exact text. Creators come first, so every `#{key}`
+names an earlier item:
+
+1. a `label` item creating each label the batch applies that the tracker does not have yet
+   (check the tracker's labels once; GitHub refuses a label that does not exist) — on the
+   first run of this gate, `<LABEL-PREFIX>:feature`. Its text is the adapter's label-create
+   command, written out (GitHub: `gh label create "<LABEL-PREFIX>:feature"`). Where the
+   adapter's `label` verb has no create step (Jira, GitLab), the batch carries no such item;
+2. `create ticket`, with no parent, label `<LABEL-PREFIX>:feature`, `key: feature`: the record
+   below. On a build, its route row reads `recorded by the last edit`;
+3. **the close, its own item:** `close #{feature}`. The poster closes a ticket only on an
+   explicit `close` item, and accepts the placeholder because `feature` names a create earlier
+   in the same approved batch. No pull request will close this record, so nothing else does;
+4. on a build, the route's items (*The route*, below), each quoting `From feature #{feature}`
+   in its trace line;
+5. on a build, last: `edit body #{feature}` — the whole record again, its route row naming the
+   new tickets by their placeholders, such as `#{t1}`.
+
+A kill or a reroute stops at item 3. **The batch always holds a `close` item, so on every
+tracker:** show it, every item exactly as it will post, and ask. On a yes, add the line
+`approved: yes — <who/when>`, then dispatch @poster at `light` with the file's path and its
+folder.
+
+**On a local-markdown tracker** there are no `label` items (the `Type:` line is the label),
+each item names its file path, a `create ticket` path carries its number, one past the highest
+there has ever been in that folder, and its text is the whole ticket file. The record and a
+one-ticket route go in `issues/` beside the product's `map.md`; a small map is a new
+`tickets/<feature-slug>/` folder.
+
+- **If the poster returns `blocked`** (on an MCP tracker the hook refuses the write), show the
+  user the reason and the items under the last `## Unposted` of `poster.md`, to post by hand in
+  file order. A `#{<name>}` still there takes the id `poster.md` lists for it, or that of the
+  ticket they have just made for it, and they give you the new ids. **Once they say they pasted
+  it, read the tracker back yourself** — a gate read, inline — for each item's text or state.
+  All there → go on as after `done`. Otherwise say what is missing, make no further write, and
+  end with the `next-steps` block naming it.
+- **If a batch fails part-way**, read `poster.md` in the batch's folder. Re-draft only the
+  items under its last `## Unposted`, with the real ids in place of any placeholder whose
+  creator posted. That is a new payload, shown again and asked again. Never send the same
+  batch twice, and never change an item's text to get it through.
+- **`partial` with nothing under `## Unposted`** means the stored text or state differs from
+  what was sent. Where the only difference is that item 2 now shows item 5's body, that is the
+  edit you asked for: check item 5's text against the tracker yourself and go on. Otherwise
+  show the user its `stopped at:` line, make no further write, and end with the `next-steps`
+  block naming it.
 
 | It holds | What you write |
 |---|---|
@@ -198,6 +279,21 @@ Check the rows in order. Stop at the first that applies.
 | 1 | **An open map exists** | Add to **that** map: each open decision as a child ticket, typed as charting types them — or, with none open, one child ticket for the feature itself. **One product, one open frontier.** Next: `/charting` against that map. |
 | 2 | **No open decisions** | **One work ticket**, in cut-backlog's shape, below. Next: `/start-ticket` against it. |
 | 3 | **Open decisions** | **A small map**: one issue labelled `<LABEL-PREFIX>:map`, taking the next free issue number, its Notes holding the feature's smallest version and `From feature #23 — daily challenge`. Each open decision becomes its child ticket, typed as charting types them. Next: `/charting` against it. |
+
+**Each row's items**, in the batch:
+
+| Row | Items |
+|---|---|
+| 1 | one `create ticket` per open decision, or one for the feature: parent the open map's literal id, label `<LABEL-PREFIX>:<type>`, keys `t1`, `t2`, … |
+| 2 | one `create ticket`, with no parent, `key: t1`: the ticket below |
+| 3 | `create map`, label `<LABEL-PREFIX>:map`, `key: map`; then one `create ticket` per open decision, parent `#{map}`, label `<LABEL-PREFIX>:<type>`, keys `t1`, `t2`, … |
+
+On rows 1 and 3 each ticket's body is its question, then `From feature #{feature} — <name>`,
+and where one of the new tickets waits on another, add a `mark blocked` item after both
+creates. Row 3's map body holds **Destination** (the feature's smallest version, working),
+**Notes** (the product's recorded destination, the smallest version, `From feature #{feature} —
+<name>`), an empty **Decisions so far**, **Not yet specified** and **Out of scope** (what was
+cut). In a draft, every `#23` below is `#{feature}`.
 
 **Row 2's ticket has the five parts
 [`/cut-backlog`](../cut-backlog/SKILL.md) gives every unit**, so `@ticket-analyzer` reads it
@@ -240,7 +336,7 @@ as its first ticket, typed `research`.
         ├── fails, no open map   ──► STOP: name the checks, point at /adopt
         ├── fails, open map      ──► STOP: finish charting first
         │
-   Q0 ──► human, against the RECORDED destination  ── before anything is dispatched
+   Q0 ──► human, against the RECORDED destination  ── before any lookup
         ├── no ──► REROUTE to /adopt
         │
    Q1 ──► human
@@ -274,13 +370,19 @@ differs by outcome:
 | **Build, one work ticket** | the `:feature` issue and the ticket, by id | `/start-ticket` with that ticket's id | fresh: one ticket per session |
 | **Build, a small map** | the `:feature` issue, the new map and its tickets, by id | `/charting` with the new map's number | fresh: charting is sized to one |
 
-Nothing to commit on any of them: this gate writes to the tracker, never to the repo. Fill
-every argument in — `/start-ticket 24`, never a placeholder.
+Nothing to commit on any of them: this gate writes to the tracker, through `@poster`, never to
+the repo. The one exception is a local-markdown tracker, whose ticket files are uncommitted
+edits in the repo: name them under *Yours now*. Anything the batch did not post goes there
+too, and where the ticket or map the next command needs is one of them, there is no next
+command until it exists. Fill every argument in — `/start-ticket 24`, never a
+placeholder.
 
 ## Stop condition
 
 The gate is done when the `:feature` issue is closed with its verdict, and on *build*, when
-the route's tickets exist.
+the route's tickets exist. It also ends, with nothing created, on a stop at the seam, and with
+the missing items named where a batch did not post in full. Each ending gets the `next-steps`
+block.
 
 **It is not done when you have run out of questions**, and it never starts the build.
 Implementing the feature in this session is the one thing it must not do: the next unit is

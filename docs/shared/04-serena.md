@@ -92,6 +92,13 @@ declares Serena tools preloads through its `skills:` frontmatter. Each agent und
 [`../../templates/agents/`](../../templates/agents/README.md) keeps only its job-specific part:
 which tool it checks for, and where it halts.
 
+`code-access` is the receiving half: the rules an agent runs under. The dispatching half is
+the [`check-code`](../../templates/skills/check-code/SKILL.md) skill — the pre-flight a session
+runs before it hands code work to an agent: the right project active, or on route C the
+repo's own server listed; the memory server's status; an agent type that has the Serena
+tools; and the Environment block the prompt carries. Orchestrator mode loads it before every
+code dispatch.
+
 ---
 
 ## How it plugs into the flow
@@ -147,7 +154,8 @@ optional. Most people never need it.
 
 What changes for the agents: each one gets its own `mcp__serena-<key>__…` tools per repo,
 there is no `activate_project`, and the main session reads code through `@serena-lookup`
-instead of calling Serena itself. Agents a repo generates for itself (under
+instead of calling Serena itself. Before a dispatch, `check-code` checks that the repo's own
+`find_symbol` tool is listed, and gives you the start command when it is not. Agents a repo generates for itself (under
 `<repo>/.claude/agents/`) are wired with `bash install.sh serena-wire <repo>/.claude/agents`;
 Claude Code loads their servers only after you trust that folder. Trust it once by opening
 Claude Code there in a normal window: a headless `claude -p` run never asks, so its agents

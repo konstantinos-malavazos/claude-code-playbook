@@ -168,7 +168,7 @@ claude-code-playbook/
 ├── templates/
 │   ├── claude-md/    global · workspace · per-repo CLAUDE.md skeletons
 │   ├── agents/       ticket-analyzer · context-gatherer · planner · layer-specialist · repo-reviewer · pitch-judge · map-reviewer · decision-steward · project-surveyor · …
-│   ├── skills/       tdd · engineering-standards · grilling · pitch · charting · bootstrap · cut-backlog · adopt · add-feature · next-steps · …
+│   ├── skills/       tdd · engineering-standards · grilling · pitch · charting · bootstrap · cut-backlog · adopt · add-feature · next-steps · orchestrator-mode · check-code · …
 │   ├── commands/     start-ticket · fix-ticket · test-ticket · resume-ticket · end-of-day · garden-memory · start-massive · resume-massive · build-chart-ticket · feeling-lucky · feeling-very-lucky
 │   ├── hooks/        block-dangerous-git · block-infra-staging · block-secret-staging · block-mcp-writes · …
 │   ├── mcp/          MCP config snippets (global + project) + settings snippet
@@ -219,10 +219,10 @@ this section, so an edit to them changes what CI runs.
 S=/tmp/installer-run
 PLAYBOOK_TEST_DIR="$S/i1" bash tests/test-installer.sh 13 17 1 2 3 4 5 6 7 9 10 11 8 14 19 15 16 18
 PLAYBOOK_TEST_DIR="$S/i2" bash tests/test-installer.sh M1 M2 M8 PD1 M3 M4 M6 M5 P1 MS1
-PLAYBOOK_TEST_DIR="$S/i3" bash tests/test-installer.sh U1 U2 U3 U4 U5 U6 U7 U8 U9 S1 S2 S3 S4 S5 S6
+PLAYBOOK_TEST_DIR="$S/i3" bash tests/test-installer.sh U1 U2 U3 U4 U5 U6 U7 U8 U9 S1 S2 S3 S4 S5 S6 UB1
 PLAYBOOK_TEST_DIR="$S/i4" bash tests/test-installer.sh T1 T2 T3 T4 T5 T6 T7
 PLAYBOOK_TEST_DIR="$S/i5" bash tests/test-installer.sh R1 R2 R3 L1 L2 L3 L4
-PLAYBOOK_TEST_DIR="$S/i6" bash tests/test-installer.sh SW1 SW2 ST1 ST2 ST3 ST4 ST5 ST6 LF1
+PLAYBOOK_TEST_DIR="$S/i6" bash tests/test-installer.sh SW1 SW2 ST1 ST2 ST3 ST4 ST5 ST6 LF1 DP1
 PLAYBOOK_TEST_DIR="$S/i7" bash tests/test-installer.sh SW3 SW4 SW5 SW6 SW7 SW8
 PLAYBOOK_TEST_DIR="$S/i8" bash tests/test-installer.sh HL1 HO1 ML1 MJ1 RT1 FX1 FX2 FX3
 PLAYBOOK_TEST_DIR="$S/i9" bash tests/test-installer.sh RC1 RC2 RC3 RC4 RC5 RC6 RC7 RC8 RC9
@@ -451,7 +451,12 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1 update
 (Plain `.\install.ps1 update` works too, once you have run the one-time
 `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` from step 5.)
 
-**None of them overwrite or delete anything you have edited** — they report it and move on.
+**None of them deletes anything you have edited, and only `update` replaces it.** `update`
+refreshes a file you changed and keeps your copy beside it as `<file>.bak` (`.bak.1`,
+`.bak.2` and so on when an older backup is already there; an edited skill folder goes to
+`.playbook-backups/` instead). The files you are meant to fill in yourself — your
+`CLAUDE.md`, `repo-allowlist`, `tracker.md`, the views and the stubs — are never replaced.
+`install` and `remove` report an edited file and move on.
 
 `install` and `remove` are interactive and will refuse to run with no terminal attached.
 `list` changes nothing and is always safe. `update` asks nothing either — but it can still

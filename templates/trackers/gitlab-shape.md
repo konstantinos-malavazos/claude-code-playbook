@@ -16,6 +16,8 @@ Filled in with `glab` as below, its writes run through the shell, which
 [`block-mcp-writes.sh`](../hooks/block-mcp-writes.sh) never sees: approval holds by
 instruction alone.
 
+**Ticket reference form:** `#<n>` for an issue, the `#` kept, as in `#42`.
+
 ---
 
 ## The two traps to verify first
@@ -48,14 +50,14 @@ the description and find children by search.
 | Verb | GitLab surface | Verified? |
 |---|---|---|
 | create | `glab issue create` | ☐ |
-| read | `glab issue view <n>` **and its notes** — `read` means the issue *and* its comments; find the flag or endpoint that returns them and verify it does | ☐ |
+| read | `glab issue view <n>` **and its notes** — `read` means the issue *and* its comments, labels and parent; find the flag or endpoint that returns each and verify it does | ☐ |
 | list | `glab issue list -F json` | ☐ |
 | comment | `glab issue note` — GitLab calls comments **notes** | ☐ |
 | close | `glab issue close` — takes **no** closing comment; note first, then close | ☐ |
 | reopen | `glab issue reopen` | ☐ |
 | edit body | `glab issue update --description` | ☐ |
 | link child to parent | **GraphQL, or a `Part of #<map>` line** — see trap 2 | ☐ |
-| label | `glab issue update --label` / `--unlabel` | ☐ |
+| label | `glab issue update --label` / `--unlabel`. An unknown label is created on first use, so there is no create step | ☐ |
 | claim | `glab issue update --assignee` | ☐ |
 | mark blocked | **Premium only** — see trap 1 | ☐ |
 | is this blocked? | read each blocker's state | ☐ |

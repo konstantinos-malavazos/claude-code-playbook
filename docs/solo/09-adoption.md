@@ -63,7 +63,7 @@ the product goes through [the feature gate](10-the-feature-gate.md) instead.
 
 | | What it means here |
 |---|---|
-| **A folder, maybe a repo** | Code you or someone else wrote. Possibly issues on a tracker. Adoption **creates nothing that exists**. A bare folder gets a private repo, confirmed with you, only on a charting or cutting verdict. |
+| **A folder, maybe a repo** | Code you or someone else wrote. Possibly issues on a tracker. Adoption **creates nothing that exists**. A bare folder gets a private repo, confirmed with you, only on a charting or cutting verdict. `@poster` creates it in a batch of its own, before the map, so the map has somewhere to go. `@git-operator` wires it to the folder and pushes the history if you allow pushes here. A folder with **no commit** gets its first one from a list of paths you approve, so secrets and build output stay out. |
 | **Possibly an entry in the ideas file** | Usually **unjudged**. A prototype is often an idea that never went through the gate. |
 | **A feeling about it** | The thing this stage is built to keep out of the verdict. |
 | **No map, no `CLAUDE.md` of the playbook's shape** | Nothing that says where on the path this project sits. Adoption re-derives it. |
@@ -84,12 +84,14 @@ worth more than one that hides it.
 project. This is the same argument the kill gate makes for its cold search agents, with more
 force: the gate fights enthusiasm for an idea; here there is also a folder you built, and
 every way you describe it carries weight. *"Most of it already works"* is the sentence a
-warm agent would echo back. A surveyor that never heard it reports **how finished** the code
-is — stub, prototype, shipped — and **which seam checks fail**, and nothing else.
+warm agent would echo back. A surveyor that never heard it reports what is there, **how
+finished** the code is — stub, prototype, shipped — and **which seam checks fail**, with no
+verdict and no size, age or effort figure.
 
 **The brief has fixed sections**, so the rest of the stage can read it the same way every
-time. Stack and layer chain become map tickets. *How finished* and *Seam gaps* reach the
-judge verbatim. *Open issues* becomes one question.
+time. Stack and layer chain become map tickets. *Stack*, *How finished* and *Seam gaps* reach
+the judge verbatim, which is why the surveyor writes no effort figure into them. *Open issues*
+becomes one question.
 
 **The interview does not wait for it.** Questions that need survey facts wait. The rest are
 asked while it reads. That is what keeps adoption inside an hour.
@@ -100,8 +102,10 @@ asked while it reads. That is what keeps adoption inside an hour.
 
 The skeleton is the kill gate's: question zero first, one question at a time, hard kills
 applied mechanically, the case for killing written every time, the same anonymised
-[`pitch-judge`](../../templates/agents/pitch-judge.md). The questions themselves change,
-because a prototype has already done part of the gate's job, and brought a new bias with it.
+[`pitch-judge`](../../templates/agents/pitch-judge.md). It keeps the gate's two rules about
+the judge too: a fired hard kill skips it, and a park needs its trigger named before it is
+asked. The questions themselves change, because a prototype has already done part of the
+gate's job, and brought a new bias with it.
 
 | # | Question | Why it differs from `/pitch` |
 |---|---|---|
@@ -157,7 +161,8 @@ So the verdict picks where the project enters, and **fog decides, never size**:
 | **[Cutting](05-cutting.md)** | destination and route both clear | Nothing is left to decide. Setup runs straight after the verdict, then cutting. |
 
 **Cutting is only clear when the code closes the tail.** The stack, chain and Serena verdict
-read off the survey, and build/test/run commands the survey found working. Either one open
+read off the survey, and build, test and run commands the survey found written down. The
+surveyor runs nothing: whether they work is what setup's seam checks find out. Either one open
 is fog, and fog is charting.
 
 ---
@@ -173,6 +178,18 @@ input shape for one entry point.
 **It takes the next free issue number.** A pitch-born repo's map is #1 because the repo is
 new. An adopted repo may already hold dozens of issues, so its map rarely is. Charting finds
 the map **by its label**, never by number, which is what lets this work at all.
+
+**The session posts none of it.** It drafts the whole map as one batch and shows you every item
+exactly as it will post. After your yes, one `@poster` run posts it in order: any missing
+labels, the map, then each child naming the map as its parent through a `#{key}` placeholder
+that `@poster` fills with the id it just created. Where both tail tickets stay open, it also
+marks the second blocked by the first. A decision the code already settled is a
+ticket created and then closed, and each close is its own explicit item in the batch you
+approved, because no pull request will close it. On the cutting route the last item closes the
+map (on a local-markdown tracker the session writes the map's `State: closed` line instead).
+A repo that has to be created is a separate, earlier batch. If a run stops part-way, only the
+unposted items are drafted again. If your tracker refuses the write, you paste the items by
+hand, and the session reads them back and carries on.
 
 **The issues you do not bring stay untouched.** No comment, no label, no close. They lack the
 `From map #N` line, so no tell counts them as work units and nothing downstream is confused
@@ -193,21 +210,26 @@ order. **It never touches a line of existing code.**
 | **Charting** | on a later run of `/adopt`, after charting closes the map | **The map can still change the stack.** A `CLAUDE.md` written now would record a stack, a chain and commands that charting may overturn — and the specialists generated from it would be wrong with it. |
 
 On the cutting route adoption also writes memory one — *what this project is and who it is
-for* — because charting, which normally writes it, never ran.
+for* — because charting, which normally writes it, never ran. The session drafts each memory
+and shows you the exact text; after your yes, `@memory-writer` writes it. Setup ends with one
+commit on a green report, made by `@git-operator`, never by the session. Where your allowlist
+answers leave it nothing to stage, there is no commit, and the report says so.
 
 ### The `Adopted:` marker and the handover
 
 The map's Notes carry one line: `Adopted: <survey brief path>`. It is a fact about **origin**,
-not a stored stage. Nothing records where adoption stopped; the stage is re-derived from tells
-that other stages already read for their own reasons — map open or closed, `CLAUDE.md` present
-or not, a setup commit, an open handover task.
+not a stored stage. Nothing records where adoption stopped; the stage is re-derived from
+tells — map open or closed, a setup commit, the *Run /cut-backlog (fresh session)* task.
+`CLAUDE.md` is not one of them: a setup that went red has usually written it already.
 
 The marker matters at one moment. **When charting closes a map, it reads the Notes.** A
 pitch-born map hands over to the bootstrap with the task *Run /bootstrap (fresh session)*.
 An adopted map must not, because the bootstrap scaffolds. So charting opens **Run /adopt
-(fresh session)** instead. Running `/adopt` again, it finds the map closed, the `Adopted:`
-line, and no `CLAUDE.md` of its shape — and does only the setup. On green it closes that task
-and proposes **Run /cut-backlog (fresh session)**, exactly as the bootstrap does.
+(fresh session)** instead. Running `/adopt` again, it finds the map closed as done, the `Adopted:`
+line, no setup commit and no cutting task — and does only the setup, however far an earlier
+attempt got. An abandoned map gets no setup: `/adopt` says so and stops. On green it closes that task
+and proposes **Run /cut-backlog (fresh session)**, exactly as the bootstrap does: one batch you
+approve, posted by `@poster`, with the close as an explicit item.
 
 **Fresh session, both times.** Setup must not inherit the gate's conversation, and cutting
 re-reads the whole map.

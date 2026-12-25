@@ -8,15 +8,21 @@ disable-model-invocation: true
 
 Walk the map until it ends. Do not stop for a decision.
 
-**Read [`docs/solo/08-feeling-lucky.md`](../../docs/solo/08-feeling-lucky.md) first. It owns
-the method for both settings.** Then the `charting` skill and your tracker adapter.
+**After step 0, read [`docs/solo/08-feeling-lucky.md`](../../docs/solo/08-feeling-lucky.md)
+first. It owns the method for both settings.** Then the `charting` skill and your tracker adapter.
 
-**The walk itself is identical to [`/feeling-lucky`](feeling-lucky.md).** Run its **sections** 0–4
-and 6 exactly as written — the guards, the counters, the whole loop (steps 1–10, picture
+**The walk itself is identical to [`/feeling-lucky`](feeling-lucky.md).** Run its step 0 and its
+**sections** 0–4 and 6 exactly as written — the guards, the counters, the whole loop (steps 1–10, picture
 regeneration included), the dispatch table, the
 two-agent grilling, the handoff. This file replaces **one** thing: the halt table, stated in
 full below rather than as a diff. Its three hard rules are unchanged, including **never touch
 the massive-ticket flow**.
+
+## Step 0 — orchestrator mode
+Load the `orchestrator-mode` skill before anything else. It holds for this whole run.
+Inline in this flow: the launch guards and the max-tier ask, the `map.md` and frontier reads, the memory reads, the evidence pack, the citation check (unless it points into code), the poster-batch drafts, the `git status --short` read and the commit-message file, the ledger, guesses and summary files, the picture file, the checkpoint line.
+Dispatched in this flow: code questions → @serena-lookup, grillings → @decision-steward, research → the research agents the `research` skill describes, tracker writes → @poster, git changes → @git-operator. Anything not listed inline is a dispatch.
+The launch max tier approves every dispatch up to it, @poster and @git-operator included.
 
 ## Read this before you type it
 
@@ -52,12 +58,14 @@ Test after every iteration. First match wins.
 | basis `guessed`, reversibility `A RE-CHART` | **no** — log and continue | — |
 | basis `yours` | **no** — log and continue | — |
 | only the tail is takeable | **no** — take it | — |
-| `consecutive_soft >= 3` | **halt** | `fog` |
+| `consecutive_soft >= 3`, or the steward's answer is too vague to implement | **halt** | `fog` |
 | `iterations >= max` | **halt** | `cap` |
 | frontier empty | **halt** | `ending` |
 | a `prototype` ticket | **halt** | `prototype` |
 | a `make:<layer>` ticket | **halt** | `no-chain` |
 | a ticket appeared claimed to another person | **halt** | `handoff` |
+| a dispatch needs a tier above the launch max | **halt** | `tier` |
+| `context-checkpoint` says `recommend-handoff` | **halt** | `context` |
 
 **Every guess is still logged in full** — basis, citation-or-gap, reversibility, and what
 would settle it. This setting changes whether the walk *continues* after logging. It never
@@ -68,9 +76,10 @@ unaccountable.
 record, because a record is the kind of thing a decision can be grounded in. *Reacting* is
 not. The reaction **is** the ticket.
 
-**The breaker and the cap fire here too, deliberately.** This command promises not to stop
-for a decision. It does **not** promise to keep running on a map that is broken or a budget
-that is spent. Three soft answers in a row means the map was charted in more fog than anyone
+**The breaker, the cap, the launch max tier and the context check fire here too, deliberately.** This command
+promises not to stop for a decision. It does **not** promise to keep running on a map that is
+broken or a budget that is spent — and the max tier asked at launch, as in `/feeling-lucky`,
+is part of that budget: a dispatch above it halts with `tier`. Three soft answers in a row means the map was charted in more fog than anyone
 realised — past that point you wake to nine open questions and nine spent sessions, every one
 of which reads like progress in a log. **A loop cannot tell working from failing
 productively.** That is why the one thing it may never do is run forever.
@@ -111,3 +120,4 @@ took them without asking, so the next run must not start before they have been r
 
 - **Never skip the citation check on a `grounded` answer.** Nothing downstream halts, so this
   check is the only thing standing between this command and a night of confident invention.
+  A citation into code goes to `@serena-lookup`, never skipped.

@@ -6,7 +6,7 @@ description: >-
   to <workspace>/.claude/handoffs/<TICKET-ID>/ticket-analyzer.md. Does NOT query memory
   or navigate code (that is the context-gatherer's job, next). Does NOT plan.
 tools: Read, Write, Glob, <tracker-shell-tools>, <tracker-read-tools>
-model: <fast-model-id>
+model: haiku
 effort: high
 ---
 
@@ -32,6 +32,7 @@ are three shapes, and they need different tools:
 If what your adapter needs is not in your list, write the brief containing exactly:
 
 ```
+Dispatched: <copied verbatim from the prompt>
 # <TICKET-ID> — analysis
 ## HALTED — no tracker tools
 Tools present: <list them>.
@@ -55,7 +56,12 @@ than a missing one because the whole pipeline will honour it.
      `## Acceptance criteria (restated)`,
    - any **linked spec / design page** content that matters,
    - **explicit unknowns** the ticket leaves open (candidate questions for the grilling
-     gate later).
+     gate later),
+   - whether it is a **chart make** — its type label is `make` or `make:<layer>`, after any
+     label prefix (the adapter's `read` returns its labels; on local files the label is the
+     `Type:` line) — as `chart make: yes | no` under `## Chart make`. The label alone decides: a work unit is not
+     a chart make, although its body says `From map` and on local files it sits beside a
+     `map.md`.
 4. Surface the **topic terms** (components, symbols, services) the next agent should
    search — but do NOT search them yourself.
 5. List the **likely repos** — one row per repo the ticket will touch, from what the ticket
@@ -77,6 +83,7 @@ than a missing one because the whole pipeline will honour it.
 
 ## Output format (ticket-analyzer.md)
 ```
+Dispatched: <copied verbatim from the prompt>
 # <TICKET-ID> — analysis
 ## Goal
 ## Acceptance criteria (verbatim)
@@ -87,4 +94,6 @@ than a missing one because the whole pipeline will honour it.
 ## Likely repos
 | key | path | why |
 ## Open questions / unknowns
+## Chart make
+chart make: yes | no
 ```

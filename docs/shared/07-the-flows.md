@@ -11,7 +11,7 @@ re-driving the same ten steps by hand.
 
 - **Sequential implementation chain.** A change moves through your stack in a fixed
   order (your `schema → service → consumer` equivalent). Flows execute that order.
-- **Retrieval is offloaded.** A throwaway gatherer context does the heavy memory + code
+- **Retrieval is offloaded.** A throwaway gatherer context does the large memory + code
   sweep and hands the planner a *distilled brief*. Cheap planner, focused design.
 - **Each agent is scoped.** The analyzer reads the tracker, not code; the planner designs
   and does not write code; reviewers report and do not fix. That is a charter, not a lock:
@@ -20,15 +20,19 @@ re-driving the same ten steps by hand.
 - **Handoffs are files, not chat.** Agents pass context through
   `<workspace>/.claude/handoffs/<TICKET>/<agent>.md`, which are **scratch space: they stay until you delete them, and they are never a durable
   store**. In-flight noise never pollutes durable memory.
-- **Two-tier review, fanned out by the session.** One `@repo-reviewer` per touched repo, in
-  parallel, works in-repo (diff, acceptance criteria, tests). Then `@release-reviewer`, the
-  judge, checks cross-repo blast radius (contract/payload coupling, downstream consumers,
-  schema collisions) and reconciles the verdicts. No agent dispatches another; the session
-  does all of it, and gathering fans out the same way.
-- **One commit per branch per repo.** Amend-as-you-go; the reviewer asserts it.
+- **A reviewer every time, scaled to the diff, fanned out by the session.** One
+  `@repo-reviewer` per touched repo, in parallel, works in-repo (diff, acceptance criteria,
+  tests), at a tier scaled to what changed. Then, where the plan gate chose to run it,
+  `@release-reviewer`, the judge, checks cross-repo blast radius (contract/payload coupling,
+  downstream consumers, schema collisions) and reconciles the verdicts — the judge is
+  optional. No agent dispatches another; the session does all of it, and gathering fans out
+  the same way.
+- **One commit per branch per repo.** Amend-as-you-go; the reviewer asserts it. One exception,
+  a branch that is already pushed, and only on your yes: a QA fix adds a new `fix(...)` commit
+  in each QA round, and a later chart `make` ticket adds a new commit.
 - **Every flow ends by saying what the human does next.** A stop condition says what the
-  agent must not do; a report says what landed. Neither is a next step. Twenty-four terminal
-  points end in one four-field block — what landed and where, what is the user's, the literal
+  agent must not do; a report says what landed. Neither is a next step. Every terminal
+  point ends in one four-field block — what landed and where, what is the user's, the literal
   next command with its argument filled in, and whether it runs in this session or a fresh
   one — defined once in
   [`templates/skills/next-steps/`](../../templates/skills/next-steps/SKILL.md).
@@ -47,20 +51,21 @@ Turns a ticket id into a reviewed, single-commit branch.
 @ticket-analyzer      tracker → structured brief (no code/memory lookups)
         │
    {how many repos?}
-        ├── one:  @context-gatherer   heavy memory + Serena sweep in a THROWAWAY
+        ├── one:  @context-gatherer   large memory + Serena sweep in a THROWAWAY
         │                             context; writes a distilled brief; read-only
         └── 2+:   @repo-gatherer × N  one per repo, in parallel → outbound edges
                   → @context-gatherer (stitch mode) joins them into ONE brief
         │
 @planner              consumes briefs → design + track allocation + branch;
         │             flags "decompose?" for very large tickets
-   grilling gate      ask the human ONLY what the code/brief can't answer, and
-        │             confirm the plan's `## Testing seams`
+   grilling gate      ask the human ONLY what the code/brief can't answer,
+        │             confirm the plan's `## Testing seams`, and approve the
+        │             tiers and the final-review choice (run | skip)
         │             (open questions can be deferred — see below)
    {decompose?}
         ├── slice-count = 1 (the ~95% default):
         │     <layer-1 specialist> → <layer-2 specialist> → <layer-3 specialist>
-        │     (sequential; ONE commit) → alignment gate (if 2+ layers touched)
+        │     (sequential; ONE commit) → @aligner, chain mode (if 2+ layers touched)
         │
         └── slice-count > 1 (large ticket): see 09-decompose-path.md
               /to-spec → /to-tickets (slice board → human approves)
@@ -69,12 +74,18 @@ Turns a ticket id into a reviewed, single-commit branch.
         │
 @repo-reviewer × N    one per touched repo, in parallel: diff, acceptance
         │             criteria, tests, commit convention → per-repo verdict
-@release-reviewer     the judge: cross-repo blast radius, reconciles the verdicts
+@release-reviewer     the judge, if approved: cross-repo blast radius, reconciles
         │
    verdict ── BLOCKED ──► stop, tell the human
         ├──── REQUEST CHANGES ──► back to the specialists
-        └──── APPROVE ──► harvest ≤5 gotcha memories + ONE linked feature memory
-                          ──► YOU push & open the MR/PR
+        └──── APPROVE ──► you approve the exact text, then ≤5 gotcha memories + ONE
+                          linked feature memory are written and one closing comment
+                          is posted (the comment never closes the ticket)
+                          ──► the branch is pushed where allowlisted
+                          ──► YOU open the MR/PR; on GitHub its `Closes #<id>`
+                              closes the ticket at merge (no closing keyword: `Ref:`,
+                              and you close it). Several repos: only the last one's
+                              MR/PR carries the closing line; merge it last
 ```
 
 Full step-by-step: [08-ticket-pipeline.md](08-ticket-pipeline.md).
@@ -83,15 +94,12 @@ Full step-by-step: [08-ticket-pipeline.md](08-ticket-pipeline.md).
 
 1. **Retrieval is offloaded.** The gatherer's expensive context is discarded. The planner
    only sees the brief.
-2. **Models are matched to work, and then to the ticket.** Pin a cheap, fast model on
-   mechanical, bounded agents (the analyzer) and a stronger one on design, judgement and
-   review. The layer specialists pin none: each dispatch to one carries a **weight** that
-   sets its tier for that run — cheap on `light`, strong on `heavy`. The fallback dispatch,
-   for a track with no specialist, pins none either and carries its weight the same way. A model the repo's
-   `CLAUDE.md` names for a layer is a floor the weight never goes below — see
-   [Model escalation](#model-escalation-cheap-by-default-escalated-by-weight). Pin exact
-   model *ids* so a run is reproducible: an alias moves to a new model with no diff, and on
-   some providers it points at an older one.
+2. **Model and effort are matched to the work, per dispatch.** Every dispatch carries a
+   **tier** from a six-row ladder, and the tier sets both the model and the effort for that
+   run. Pipeline roles start at a tier named once in the `dispatch-weight` skill; the plan
+   sets each track's tier, and the user approves them at the gate. Only three mechanical
+   agents pin a model (`haiku`, a family alias), and a pin is a minimum a tier can raise —
+   see [Dispatch tiers](#dispatch-tiers-model-and-effort-from-one-ladder).
 3. **Handoffs are files.** Inspect them under `…/handoffs/<TICKET>/` while it runs. They
    stay until you delete them.
 
@@ -113,15 +121,17 @@ Full step-by-step: [08-ticket-pipeline.md](08-ticket-pipeline.md).
 | **decompose path** | large ticket → independent slices, built **one at a time** → one commit per repo | when a ticket is too big for one sequential pass. [09](09-decompose-path.md) |
 | **`/start-massive`** *(team)* | a **foggy** ticket on an existing codebase → a local map of small tickets, then stops | `/charting` pointed at a mature multi-repo workspace instead of a greenfield repo. Use when you sit down to plan and cannot. [team 03](../team/03-massive-tickets.md) |
 | **`/resume-massive`** *(team)* | walks that map — one ticket per session: claim, dispatch by type, gist, close, regenerate. Owns the three endings and the closing review sequence | a map runs for weeks; every session has to start from the map rather than from memory. [team 03](../team/03-massive-tickets.md) |
-| **`/build-chart-ticket`** *(team)* | one `make:<layer>` ticket off a map → gatherer delta → planner → the single layer specialist the label names → review, but only once that repo has no other makes left | the map already decomposed the work, so this deliberately has **no** track allocation and no slice fork. [team 03](../team/03-massive-tickets.md) |
-| **`/fix-ticket`** | QA bounce-back → diagnose root cause → fix → **amend in place** | a returned ticket stays one ticket / one commit |
+| **`/build-chart-ticket`** *(team)* | one `make:<layer>` ticket off a map → gatherer delta → planner → tier approval → the single layer specialist the label names → review of that ticket | the map already decomposed the work, so this deliberately has **no** track allocation and no slice fork. [team 03](../team/03-massive-tickets.md) |
+| **`/fix-ticket`** | QA bounce-back → diagnose root cause → fix in place: **amend** an unpushed branch; add a new `fix(...)` commit to a pushed one in each QA round, on your yes; cut a new fix branch for a merged one | a returned ticket stays one ticket, and one commit per branch unless the branch was already pushed |
 | **`/test-ticket`** | E2E **integration test** against staging, or against **local** where there is no staging tier — produce the real event, reconcile the resulting row/state, **and bank/reuse a per-scenario test recipe in memory** | proves it works where it will actually run *and* learns how to produce each scenario's events once, then reuses it |
-| **`/resume-ticket`** | reopen an in-flight ticket across sessions; if it had **deferred decisions**, collect the now-available answers and re-enter in delta mode | tickets span days; open questions get answered later; they wait in `open-questions.md` in the ticket's handoff folder |
+| **`/resume-ticket`** | reopen an in-flight ticket across sessions; if it had **deferred decisions**, collect the now-available answers and re-enter in delta mode. It starts from one light status digest, and posts a closing comment, on your yes, when the work ends there | tickets span days; open questions get answered later; they wait in `open-questions.md` in the ticket's handoff folder |
 | **`/close-ticket`** | finalize + update the ticket's `feature` memory | clean end-of-ticket bookkeeping |
 | **`/end-of-day`** | **daily memory nomination**: harvest the day's durable conclusions, dedupe vs memory, approve each item individually | deliberate memory — nothing enters the knowledge base un-reviewed. [10](10-memory-hygiene.md) |
-| **`/garden-memory`** | **periodic memory staleness report**: read-only check of every memory's files and code symbols against main, a lint re-run and a near-duplicate sweep; changes apply row by row, each approved | catches memories that went stale; stops the memory decaying into a junk drawer. [10](10-memory-hygiene.md) |
+| **`/garden-memory`** | **periodic memory staleness report**: read-only check of stored memories' files and code symbols against main (the report says whether it covered them all, `coverage: full` or `partial`), a lint re-run and a near-duplicate sweep; changes apply row by row, each approved | catches memories that went stale; stops the memory decaying into a junk drawer. [10](10-memory-hygiene.md) |
 | **`/confirm-deployment`** | **release gate** (not ticket-scoped): review a tag-to-tag delta across repos before a production deploy — code review + deploy-risk scan (migrations, queues, config/secrets) → GO/NO-GO | a last read-only safety net before prod |
-| **`next-steps`** | the four-field block **every flow prints last**: what landed and where, what is yours because only you can do it, the literal next command with its **argument filled in**, and whether it runs in this session or a fresh one | **not a flow you type** — one definition that all twenty-four terminal points invoke, the same argument as `dispatch-weight` below. A stage that finishes and says nothing leaves you holding it, and nothing in the output says so. [`templates/skills/next-steps/`](../../templates/skills/next-steps/SKILL.md) |
+| **`orchestrator-mode`** | **every flow loads it at its step 0**; outside a flow the session offers it once, when the work spans several steps, files or repos, and switches only on your yes. The session then dispatches instead of working: it keeps gates, small gate reads, memory reads and its own notes, and sends its own git changes to `@git-operator` (pipeline agents keep the git their charters give them), memory writes to `@memory-writer` and tracker writes to `@poster`. After each agent returns it runs `context-checkpoint`, at most once per step | the same tier ladder, approvals and no-silent-repeat rules in every flow, and for work no flow covers. Inside a flow, the flow's step 0 names its agents and inline steps; the mode supplies the tier, the brief, the approvals and the checks. [`templates/skills/orchestrator-mode/`](../../templates/skills/orchestrator-mode/SKILL.md) |
+| **`check-code`** | the Serena pre-flight before a code dispatch — right project active (or the repo's own server on route C), memory status, an agent type that has the tools | **not a flow you type**: orchestrator mode loads it, so no code dispatch leaves without Serena. [`templates/skills/check-code/`](../../templates/skills/check-code/SKILL.md) |
+| **`next-steps`** | the four-field block **every flow prints last**: what landed and where, what is yours because only you can do it, the literal next command with its **argument filled in**, and whether it runs in this session or a fresh one | **not a flow you type** — one definition that every terminal point invokes, the same argument as `dispatch-weight` below. A stage that finishes and says nothing leaves you holding it, and nothing in the output says so. [`templates/skills/next-steps/`](../../templates/skills/next-steps/SKILL.md) |
 
 You don't need all of these. Start with `/start-ticket`. Add the others as the pain they
 solve shows up.
@@ -141,6 +151,8 @@ map rewrites without opening. A clicked ticket shows the command that starts it.
 **`next-steps` is not a flow either and still gets a row**, on a different test: it is the
 last thing **every** flow above does, so a reader of this table who does not meet it writes
 an ending without one. The picture is optional and per-tracker; the block is neither.
+`orchestrator-mode` and `check-code` get rows for the same reason: every flow runs inside the
+mode, so a reader who skips them misses how every flow spends models.
 
 ---
 
@@ -149,8 +161,11 @@ an ending without one. The picture is optional and per-tracker; the block is nei
 The hardest part of an end-to-end test is working out **how to produce the event**
 (which message / API call, in what order, for that specific scenario). The first time
 `/test-ticket` tests a `(scenario × event)` combination, it traces that path once. It then
-**banks it in memory as a reusable recipe**. Every future test of that scenario **reuses
-the banked recipe instead of re-deriving it**.
+**banks it in memory as a reusable recipe**: the run only drafts it, and after the run, once
+you approve the exact text, `@memory-writer` writes it. Every future test of that scenario
+**reuses the banked recipe instead of re-deriving it**. A bug the run finds is posted on
+the ticket as one comment, once you approve its text, through `@poster`; a clean pass posts
+nothing.
 
 To stop the recipe silently rotting, each recipe stores a **fingerprint** of the flow it
 was derived from (e.g. the ordered acceptance-test steps). On every reuse the planner
@@ -174,10 +189,13 @@ sits in the pipeline is [08-ticket-pipeline.md](08-ticket-pipeline.md).
 
 ---
 
-## Model escalation: cheap by default, escalated by weight
+## Dispatch tiers: model and effort from one ladder
 
-An agent's `model:` is a static property of its file. The difficulty of the ticket it is
-about to be handed is not. This section is the missing dial between the two.
+An agent's frontmatter is a static property of its file. The difficulty of the work it is
+about to be handed is not. This section is the dial between the two — two dials, really:
+**model** decides which mind runs the dispatch, and **effort**, the second dial, decides how
+hard that mind works before it answers. One **tier** sets both, from one row of a six-row
+ladder kept in [`templates/skills/dispatch-weight/`](../../templates/skills/dispatch-weight/SKILL.md).
 
 ### Why pipeline position is the wrong thing to price on
 
@@ -190,19 +208,26 @@ about to be handed is not. This section is the missing dial between the two.
   targets, so the implementer stops hunting. It still has to hold several files consistent
   through a signature change, and **that** is where step count explodes. No amount of
   planning upstream makes that part cheaper.
-- **Therefore: pipeline position does not decide the implementer's model. Ticket shape
+- **Therefore: pipeline position does not decide the implementer's tier. Ticket shape
   does.** *"Implementers are mechanical, so implementers are cheap"* prices the **role**.
   The cost lives in the **ticket**.
+- **But breadth and depth are different costs.** A wide change — many files, several
+  callers — costs steps, and a mid-sized model at high effort handles steps well. A change
+  that needs judgement — an unclear root cause, a design call — is where the strong model
+  earns its price. So **breadth alone reaches at most `standard`** (sonnet at high effort),
+  and only a **depth** reason buys an opus tier.
 
 > **One measurement, and it is a snapshot rather than a recommendation.** As of **August
 > 2026**, the [DeepSWE long-horizon benchmark](https://deepswe.datacurve.ai/) measured a
 > cheaper-per-token model taking roughly **2.7x the steps** of a stronger one on multi-file
 > repository tasks, and costing about **twice as much per task** as a result. Read it as an
 > illustration of the mechanism above — steps, not token price, set the bill — and not as a
-> standing verdict on any named model. Re-measure before you rely on the ratio: every model
+> standing verdict on any named model. It measured one model pair on multi-file tasks, not
+> this ladder: under the ladder, breadth alone stays on sonnet at high effort, which is the
+> setting that benchmark did not test. Re-measure before you rely on the ratio: every model
 > in it will have moved.
 
-### a. The weight is per dispatch, not per ticket
+### a. The tier is per dispatch, not per ticket
 
 **This is the part most setups get wrong**, and it is worth doing before anything else:
 **inventory every place your pipeline hands work to an implementation agent.** In a mature
@@ -211,99 +236,99 @@ pipeline it is five or six sites, and typically **only one of them has the plan 
 **Run the inventory off the tool lists, not off the job titles.** The test is *can this agent
 edit code* — grep your agent files for the edit verbs and see which ones come back. Reading
 the names instead misses the agents that quietly write and amend (a cross-slice test writer
-is an editing agent) and wastes weights on the ones that only look like implementers. An
-agent that edits but already pins the strong tier needs no weight either, because a weight
-may only raise its floor.
+is an editing agent). No editing agent pins a model, so every one of them is tiered per
+dispatch.
 
 | # | Dispatch site | Has the plan? | Weighed by |
 |---|---|---|---|
 | 1 | the initial track dispatch, in chain order | **yes** | `@planner`, in the plan |
-| 2 | the **drift fix** after the alignment gate | no | `@aligner`, with its drift report |
+| 2 | the **drift fix** after the alignment gate (slices, or chain mode on one slice) — asks the user | no | `@aligner`, with its drift report |
 | 3 | each slice on the decompose path ([09](09-decompose-path.md)) | yes, per slice | `@planner`, per slice |
-| 4 | the **review-fix re-pass** after `REQUEST CHANGES` | no | `@release-reviewer` as judge, in the verdict, from the per-repo `@repo-reviewer` proposals |
+| 4 | the **review-fix re-pass** after `REQUEST CHANGES` — asks the user | no | `@release-reviewer` as judge when it runs, from the per-repo `@repo-reviewer` proposals; the `@repo-reviewer` itself when the judge is skipped |
 | 5 | the QA bounce-back (`/fix-ticket`) | no | `@fixer-planner`, in the fix plan |
-| 6 | a secondary command that dispatches a specialist directly (`/build-chart-ticket`) | its own | its own planner step |
+| 6 | a secondary command that dispatches a specialist directly (`/build-chart-ticket`) — its own plan gate | its own | its own planner step |
 
 The numbering is `/start-ticket`'s; every other copy follows it. A site whose track has no
 specialist dispatches the
 [fallback](../../templates/skills/dispatch-weight/SKILL.md) instead, under the same site
-number and with the same weight.
+number and with the same tier.
 
-**A `weight` field on the plan covers site 1, the initial dispatch, and silently misses the
+**A tier field on the plan covers site 1, the initial dispatch, and silently misses the
 rest.** Site 4, the
 review re-pass, is the most expensive one to miss: it is where a track that has *just failed review* gets handed
-back to the same model that failed it, on the reasoning that the ticket was classified light
-an hour ago.
+back to the same model that failed it, on the reasoning that the ticket was classified
+`light` an hour ago.
 
-Whoever has just looked at the work does the weighing. **The orchestrator never computes one
-itself** — it reads the weight and routes. That keeps the judgement with the agent holding
-the evidence, and keeps the orchestrator scoped to the one job it has.
+Whoever has just looked at the work does the weighing. **A flow's orchestrator never computes
+one itself** — it reads the tier and routes, and the user approves it. That keeps the
+judgement with the agent holding the evidence. Outside a flow there is no planner, and the
+orchestrator-mode skill classifies the tier itself, by the same rule.
 
 ### b. One definition, many call sites
 
-The classification rule lives in **one named unit** that every dispatch site invokes:
+The classification rule lives in **one named unit** that every dispatch site invokes, flows
+and orchestrator mode alike:
 [`templates/skills/dispatch-weight/`](../../templates/skills/dispatch-weight/SKILL.md).
 
-Six sites restating "heavy means more than N files" is six copies of a threshold. They will
-not be six copies for long. Tune the criteria **in the skill**, and every site moves at once
-— the same argument this repo already makes for generating layer specialists instead of
+Six sites restating "more than N files means a higher tier" is six copies of a threshold. They
+will not be six copies for long. Tune the criteria **in the skill**, and every site moves at
+once — the same argument this repo already makes for generating layer specialists instead of
 copying them ([11](11-adapting-to-your-stack.md)).
 
 ### c. The rule itself
 
-Classify **the change about to be made** as `light` or `heavy`, with a **one-line reason
-naming the criterion that fired**. Suggested starting criteria, to be tuned per team: file
-count over a threshold, more than one repo, a shared contract or signature with multiple
-callers, a placeholder seam left by a deferred decision
-([the grilling gate](#deferred-decisions-the-grilling-gate)) — and, on a fix pass, several
-review findings against one track, or **any** finding saying the *design* was wrong rather
-than the details.
+Classify **the change about to be made** into a tier, with a **one-line reason naming the
+criterion that fired**. The tier is the higher of two readings. **Breadth** — file count over
+a threshold, more than one repo, a shared contract or signature with several callers — tops
+out at `standard`. **Depth** — a placeholder seam left by a deferred decision
+([the grilling gate](#deferred-decisions-the-grilling-gate)), an unclear root cause, a design
+call — is what earns an opus tier. On a fix pass, a contract- or schema-tier finding is depth
+(at least `heavy`), any finding saying the *design* was wrong is depth (`deep`, so it asks),
+and several findings against one track is breadth. A borderline case goes to the higher
+tier.
 
 The reason line is what makes the thresholds auditable later, and
 [the calibration loop below](#calibrating-it-and-the-trap-it-catches) reads those lines. A
-weight nobody can audit drifts.
+tier nobody can audit drifts.
 
-### d. Three invariants, and what breaks without each
+### d. Invariants, and what breaks without each
 
 | Invariant | The rule | What happens without it |
 |---|---|---|
-| **Asymmetry** | Raise on suspicion, lower only on evidence. | The cheap direction wins ties — and its failures are the ones invisible in the output. |
-| **Ratchet** | A re-dispatch never runs below the tier that track last ran at. | A fresh classification sends a track that just failed review back to the model that failed it. The classification is not wrong; it answered a question about the fix while the evidence was about the model. |
-| **Floor** | The frontmatter `model:` is a floor a weight may raise and never lower. | A per-dispatch heuristic silently overrules a decision made by somebody who knew the agent — once per dispatch, forever. |
+| **Asymmetry** | Borderline goes to the higher tier. | The cheap direction wins ties — and its failures are the ones invisible in the output. |
+| **No silent repeat** | Every repeat asks the user first, with why the pass failed and the proposed tier. A step up is one tier, for the agent at fault only; a fix the agent did not cause asks whether to keep its tier or scale down. | A loop that is not converging spends a strong model's budget in the dark, and the person paying finds out from the bill. |
+| **Minimum** | A frontmatter pin is a minimum a tier may raise and never lower. | A per-dispatch heuristic silently overrules a decision made by somebody who knew the agent — once per dispatch, forever. |
+| **Approval** | `trivial`, `light` and `standard` run without asking, and so does anything at or below a tier the plan gate approved or a role's starting tier. `deep`, `critical`, a step up, every repeat, anything above the approved tier, and `heavy` that no plan approved all ask first. There is no switch that turns asking off. | Cost becomes something that happens to the user instead of something they chose. |
 
-The ratchet is also why *"escalate one tier whenever review sends it back"* is not a
-substitute for re-classifying. It is wrong twice: a returned ticket can be a one-line rename
-that needs nothing, and on a track that was **already** `heavy`, *one tier up* names nothing
-at all.
+The rule that a re-dispatch could never run below its previous tier is gone: a fix the agent
+did not cause may run lower, but only after the user says so. And *"escalate one tier
+whenever review sends it back"* is still not a substitute for re-classifying: a returned
+ticket can be a one-line rename that needs nothing, so the proposal comes from what the
+findings ask for, and the one-tier step up applies only to the agent at fault, after asking.
 
-### e. Pin exact model ids — and know where you cannot
+### e. The dispatch sets model and effort
 
-> **Footgun: a bare tier alias is not a model id.** On the Anthropic API an alias resolves to
-> the newest model of its tier. On other providers (Bedrock, Vertex and the like) it can
-> resolve to an older one ([model config](https://code.claude.com/docs/en/model-config)).
-> Either way it moves under you with no diff and no notice. Pin the exact id in the
-> frontmatter so a run is reproducible. The failure is silent: you never see the change,
-> and the bill never explains itself. The same rule
-> is stated for the frontmatter in
-> [`templates/agents/README.md`](../../templates/agents/README.md).
->
-> **The dispatch override can only name a tier.** Verified against Claude Code `2.1.226`:
-> the subagent dispatch takes a **tier alias** — one of a short fixed list of tier names,
-> `<MODEL-TIER-ALIAS>` — and **not** a full model id. So the frontmatter is the only place an
-> exact id can be pinned, and an
-> escalated run lands on whatever that tier resolves to on the day. **That is a known cost of
-> escalating, not a step you forgot to configure.** Re-check it after an upgrade: the answer
-> is a property of the harness, not of this playbook.
+**Every dispatch sets both `model` and `effort`, from one ladder row.** A value given at
+dispatch time overrides the agent's frontmatter; an omitted one falls back to the
+frontmatter, then to the session
+([sub-agents doc](https://code.claude.com/docs/en/sub-agents)). So a dispatch that omits
+either one hands that dial to whoever happens to be running the session. `low` is never used,
+and `haiku` never runs below `high`.
+
+> **The model is a family alias.** The dispatch `model` field takes `haiku`, `sonnet` or
+> `opus`, which resolve to the newest version of that family. On other providers (Bedrock,
+> Vertex and the like) an alias can resolve to an older one
+> ([model config](https://code.claude.com/docs/en/model-config)) — know which yours does.
+> The few agents that still pin a model pin a family alias too, as a minimum.
 
 ### Why not two versions of each agent
 
-The obvious alternative is a cheap twin and a strong twin of every implementer, and it does
-buy the one thing the override cannot: an **exact** id on the escalated path. Take the
-override anyway.
+The obvious alternative is a cheap twin and a strong twin of every implementer. Take the
+dispatch parameters instead.
 
-**The model is a dispatch parameter, not part of an agent's identity.** Fork an agent when
-its **behaviour** differs — a different branch, a different handoff path, different commit
-rules. That is why `slice-layer-specialist` exists next to `layer-specialist`
+**Model and effort are dispatch parameters, not part of an agent's identity.** Fork an agent
+when its **behaviour** differs — a different branch, a different handoff path, different
+commit rules. That is why `slice-layer-specialist` exists next to `layer-specialist`
 ([09](09-decompose-path.md)): slice mode changes where the agent works and what it commits,
 not how clever it is. Never fork one because only its capability tier differs.
 
@@ -313,31 +338,44 @@ then has to land in all four. That is transcription with a multiplier, and this 
 refuses hand-copying for exactly that reason: *"Copying is transcription, and transcription
 drifts"* ([11](11-adapting-to-your-stack.md)).
 
-**If you genuinely need the exact id, generate the twin rather than copying it.** The layer
-specialists are already generated one per layer by
-[`/adapt-to-stack`](11-adapting-to-your-stack.md) from a single source, so a second file
-written from that same source inherits the generator's answer to drift. It is a change to the
-generator's contract: decide it **once, deliberately** — not per layer and not per ticket.
-
 ### Calibrating it, and the trap it catches
 
 **Every dispatched track's handoff opens with one fixed line**, which the orchestrator
 writes into the dispatch prompt and the agent copies as its first line:
 
-`Dispatched: <model> (weight: <light|heavy> — <reason>; pass: initial|review-fix N|drift-fix N)`
+`Dispatched: <model>/<effort> (tier: <tier> — <breadth|depth>: <criterion>; pass: initial|continue N|review-fix N|drift-fix N|fix N|re-plan N|spec-edit N|resume N|re-sweep N; ladder: v1)`
 
-`<model>` is the tier alias set at dispatch, or `none` where no override was set. Because it
-is one fixed shape, `grep -h '^Dispatched:'` across the handoff folders reads it back across
-several tickets in one pass. The
-pass number is what turns the log into a signal: it separates *classified light and finished*
-from *classified light three times and still going*. Two readings, two different fixes:
+For example: `Dispatched: sonnet/high (tier: standard — breadth: touches 5 files in one repo; pass: initial; ladder: v1)`.
 
-- **Tracks dispatched `light` keep failing review** → the **thresholds are too loose**.
-  Tighten the criteria in the skill until the flag predicts the failures.
-- **Nearly every dispatch classifies heavy** → the model is not the problem. **The tickets
-  are too big**, and the fix belongs in the ticket-cutting stage — the decompose path
-  ([09](09-decompose-path.md)) or `/cut-backlog` ([solo 05](../solo/05-cutting.md)) — not in
-  the dispatch line.
+`ladder` names the ladder version in `dispatch-weight`. A changed row bumps it, so old and new handoffs stay apart. Before each dispatch the session also prints one notice line to you: `→ <agent> · <model>/<effort> · tier <tier> — <criterion> · pass <pass>`.
+
+`review-fix N`, `drift-fix N` and `fix N` count the fix passes of that kind, and the first QA
+fix is `fix 1`. Three values are for new input rather than a failed pass: `re-plan N` (the
+planner revises its plan), `spec-edit N` (SPEC mode again, on your board edits) and
+`resume N` (a resumed run sends another role again for what changed); the approval rule
+applies as written, so a `heavy` re-plan asks. `re-sweep N`, a closing review run again after
+its findings, is a repeat, so it asks.
+
+A `continue N` pass is not a fix. Each dispatch covers **one area** — one piece of code plus
+its own tests — and the planner splits a wider track into parts before the gate. An agent
+that still runs out of room writes down what is left, and the rest goes to a fresh agent at
+the same tier without asking. Many `continue` passes on one track mean the planner cut its
+parts too wide.
+
+Because it is one fixed shape, `grep -h '^Dispatched:'` across the handoff folders reads it
+back across several tickets in one pass. The pass number is what turns the log into a
+signal: it separates *classified standard and finished* from *classified standard three times
+and still going*. Three readings, three different fixes:
+
+- **Tracks dispatched on breadth tiers keep failing review** → the **thresholds are too
+  loose**. Tighten the criteria in the skill until the tier predicts the failures.
+- **Nearly every dispatch classifies on depth** → the model is not the problem. **The
+  tickets are too big or too foggy**, and the fix belongs in the ticket-cutting stage — the
+  decompose path ([09](09-decompose-path.md)) or `/cut-backlog`
+  ([solo 05](../solo/05-cutting.md)) — not in the dispatch line.
+- **Step-up asks keep being declined, or keep being approved** → a declined ask says the
+  proposals run high; an approved one on every fix pass says the first-pass tiers run low.
+  Either way, tune the skill, not the answer.
 
 Worth saying plainly, because the second reading is the easy one to miss: **reaching for a
 bigger model is the cheaper-looking way to hide a sizing problem.** It works, it never shows
@@ -382,6 +420,9 @@ the shape can differ run to run.
 
 **Decide between them like this:**
 
+- **Orchestrator mode** — every flow runs in it. Outside a flow, say *orchestrator mode* (or
+  accept the offer) when you want the work dispatched rather than done in the session. It
+  owns the checking, the tiers and the asks.
 - **Hand-built flow** — the shape of the work is known and repeats, and you want the
   guardrail hooks enforced at each step. The ticket pipeline is the canonical case.
 - **Dynamic workflow** — the shape depends on what's actually in the repo and the width
@@ -450,4 +491,5 @@ What actually remains under your control:
   runs unattended.
 
 ---
-> **Last verified against:** Claude Code `2.1.226` — August 2026
+> **Last verified against:** Claude Code `2.1.353` — December 2026 (dispatch-time `model`
+> takes a family alias, and dispatch-time `model` and `effort` both override the frontmatter)

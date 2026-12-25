@@ -8,8 +8,6 @@ description: >-
   <workspace>/.claude/handoffs/adopt-<project>/survey.md, the survey brief. NEVER modifies
   code or memory, and never recommends a verdict.
 tools: Read, Grep, Glob, Write, <tracker-shell-tools>, <tracker-read-tools>, <memory-read-tools>, mcp__serena__get_symbols_overview, mcp__serena__activate_project, mcp__serena__find_symbol, mcp__serena__find_referencing_symbols, mcp__serena__find_declaration, mcp__serena__find_implementations, mcp__serena__search_for_pattern, mcp__serena__find_file, mcp__serena__list_dir, mcp__serena__read_file
-model: <strong-model-id>
-effort: high
 hooks:
   PreToolUse:
     - matcher: "Write|Edit"
@@ -38,7 +36,8 @@ Follow the `code-access` skill, preloaded through your `skills:` line. For your 
   with the language and the folders it covers. Then `Read`/`Glob` those files — and say so
   per finding.
 - **Halt check tool:** `find_symbol`. **Halt destination:** your brief, containing only
-  `# adopt-<project> — survey` and the HALTED block under `## HALTED — no Serena tools`.
+  your `Dispatched:` line, `# adopt-<project> — survey` and the HALTED block under
+  `## HALTED — no Serena tools`.
   Say that no survey was done. **Do not grep the project instead.**
 - If `<memory-read-tools>` was never filled in, write *memory unavailable* under
   `## Stack` rather than letting silence pass for *nothing found*.
@@ -73,6 +72,11 @@ breadth — the shape of the whole project — not on any one module.
 
 Between two words, pick the **lower** and name what is missing for the higher.
 
+**Name what is there, never how much of it or how long it took.** The gate copies `## Stack`,
+`## How finished` and `## Seam gaps` word for word to a judge who must not weigh effort already
+spent. So no size, age or effort figure anywhere in them: no line, file, commit or test counts,
+no dates, no hours, no *most of it*.
+
 ### Open issues — decision or work
 
 | Looks like | Tell |
@@ -89,9 +93,11 @@ Between two words, pick the **lower** and name what is missing for the higher.
   `Bash` at all, it is because the adapter is a CLI.
 - Grep code. Serena, or a named escape.
 - Recommend a verdict, an entry point, or a fix. Design nothing.
+- Report a size, age or effort figure (see *How finished*).
 
 ## Output format (adopt-<project>/survey.md)
 ```
+Dispatched: <copied verbatim from the prompt>
 # adopt-<project> — survey
 ## Stack
 <language(s), framework, runtime, target platform — each with the manifest it came from>
@@ -109,8 +115,9 @@ Between two words, pick the **lower** and name what is missing for the higher.
 ## Escapes used
 ```
 
-- A command you did not find is `not found`, never a guess. A missing test command is a
-  fact the gate needs.
+- `## Build/test/run commands as found` always has a `build`, a `run` and a `test` row. A
+  command you did not find is `not found`, never a guess. A missing test command is a fact
+  the gate needs.
 - `## Seam gaps` lists **failing** checks only. When all eight hold, it is the single word
   `none`.
 - `## Open issues on the tracker` is `none open`, or `no tracker adapter yet`, when the

@@ -2,9 +2,9 @@
 # Wiring scrub. Several wirings live here, all the same shape — one definition, many
 # call sites — and all failing OPEN when a call site drifts:
 #
-#   A1-A9  the per-dispatch model weight (issue #92)
+#   A1-A9  the per-dispatch tier (issue #92; the six-tier ladder since #233)
 #   A10    every navigating agent preloads the code-access skill, which holds the halt block
-#   A11    the two model-id tokens are lowercase and reach a live install (issue #135)
+#   A11    no model-id token survives, and the three commands point at the ladder (#135, #233)
 #   A12    the flow guardrails are stated where the dispatcher reads them (issue #148)
 #   A13    every Serena-declaring agent can activate its project, and code-access says
 #          what to do on "No active project"; on route C a wired agent holds per-repo
@@ -20,6 +20,11 @@
 #          its handoff, and the threshold lives in occupancy.py alone
 #   A20    both layer specialists preload <layer>-write-core, and nothing switches it off
 #   N1-N4  the end-of-flow next-steps block (issue #104)
+#   T1-T20 the six-tier ladder's rules and the places that follow them (#233; T9 is
+#          A11c, T14 and T11's edges are the installer's DP1, T19 is the installer's)
+#   O1     the orchestrator contract: step 0 in every flow, the three writers' charters (#233)
+#   CI1    the Windows job's matrix entries and step conditions pair up, so no suite
+#          silently stops running in CI
 #
 #   bash tests/test-wiring.sh            # all sections
 #   bash tests/test-wiring.sh A1 N2      # only these; an unknown id stops the run (exit 2)
@@ -27,7 +32,7 @@
 # Deterministic and offline: no network, no model, no install. It reads the
 # templates and the docs and asserts both wirings are still wired.
 #
-# WHY THIS EXISTS. The weight is wired across six dispatch sites, one shared skill
+# WHY THIS EXISTS. The tier is wired across six dispatch sites, one shared skill
 # and five weighing agents. None of that survives the
 # next change: the wiring fails OPEN. A new editing agent nobody wired, or a
 # command that restates the criteria instead of loading the skill, produces the
@@ -170,7 +175,7 @@ printf 'wiring scrub — %s\n' "$REPO"
 
 # ---------------------------------------------------------------- A1
 # The edit-capability inventory is a TRIPWIRE, not a description. A fourth agent
-# holding edit verbs fails this until somebody classifies it as weight-eligible
+# holding edit verbs fails this until somebody classifies it as tier-eligible
 # (A2) or floor-exempt (A7).
 #
 # Catches: a new editing agent nobody wired.
@@ -192,7 +197,7 @@ if [ "$GOT" = "$EXP" ]; then
   pass "edit-capable agents are exactly: $EXP"
 else
   fail "edit-capable agents drifted — expected [$EXP], found [$GOT]"
-  printf '          a new editing agent must be classified weight-eligible (A2)\n'
+  printf '          a new editing agent must be classified tier-eligible (A2)\n'
   printf '          or floor-exempt (A7), then added to EXPECTED_EDITORS here\n'
 fi
 # The inventory is only a tripwire if the verb list itself is real. An empty or
@@ -202,22 +207,22 @@ else fail "the edit-verb probe matched NOTHING — EDIT_VERBS is broken, not the
 fi
 
 # ---------------------------------------------------------------- A2
-# An agent that can edit code AND pins no `model:` is weight-eligible: the weight
-# is the only thing that decides its tier. Every command that dispatches one must
-# reference the skill.
+# An agent that can edit code AND pins no `model:` is tier-eligible: the tier picked
+# per dispatch is the only thing that sets its model and effort. Every command that
+# dispatches one must reference the skill.
 #
 # Every command that so much as says "specialist" must be classified here. That
 # is the tripwire: a new dispatching command will say it, and will fail until
 # somebody decides which of the three it is.
 #
 # Catches: a new command that dispatches a specialist on the cheap tier forever.
-weight_eligible() {
+tier_eligible() {
   local stem
   printf '%s\n' "$EDITORS" | sed '/^$/d' | while read -r stem; do
     [ -z "$(fm_field "$AGENTS/$stem.md" model)" ] && printf '%s\n' "$stem"
   done
 }
-ELIGIBLE="$(weight_eligible)"
+ELIGIBLE="$(tier_eligible)"
 
 # The @-handles those agents are dispatched by — read from their `name:`, so a
 # rename moves the check with them rather than leaving it matching a ghost.
@@ -228,9 +233,9 @@ eligible_handles() {
   done
 }
 
-# weighs         — dispatches a weight-eligible specialist itself
+# weighs         — dispatches a tier-eligible specialist itself
 # delegates      — hands the dispatch to a weighing command; never dispatches one
-# not-a-dispatch — says "specialist" about agents that are not weight-eligible
+# not-a-dispatch — says "specialist" about agents that are not tier-eligible
 command_class() {
   case "$1" in
     start-ticket|fix-ticket|build-chart-ticket) printf 'weighs' ;;
@@ -241,11 +246,11 @@ command_class() {
 }
 
 if want A2; then
-banner "A2 · weight-eligible agents are dispatched only from weight-aware commands"
+banner "A2 · tier-eligible agents are dispatched only from weight-aware commands"
 if [ -n "$(setlike "$ELIGIBLE")" ]; then
-  pass "weight-eligible agents: $(setlike "$ELIGIBLE")"
+  pass "tier-eligible agents: $(setlike "$ELIGIBLE")"
 else
-  fail "NO weight-eligible agents found — every editor pins a model, or A1's probe is broken"
+  fail "NO tier-eligible agents found — every editor pins a model, or A1's probe is broken"
 fi
 
 for stem in $(stems "$COMMANDS"); do
@@ -276,7 +281,7 @@ for stem in $(stems "$COMMANDS"); do
       ;;
     not-a-dispatch)
       # Exempt because the specialists it names pin their own tier. If a
-      # weight-eligible handle turns up in it, that reason has expired.
+      # tier-eligible handle turns up in it, that reason has expired.
       hit=""
       while read -r h; do
         [ -n "$h" ] || continue
@@ -285,7 +290,7 @@ for stem in $(stems "$COMMANDS"); do
 $(eligible_handles)
 EOF
       if [ -z "$hit" ]; then
-        pass "/$stem names no weight-eligible specialist (exemption holds)"
+        pass "/$stem names no tier-eligible specialist (exemption holds)"
       else
         fail "/$stem is marked not-a-dispatch but names$hit"
       fi
@@ -306,16 +311,16 @@ fi
 WEIGHERS="planner repo-reviewer release-reviewer aligner fixer-planner"
 
 if want A3; then
-banner "A3 · the five weighers load the skill and carry a weight line"
+banner "A3 · the five weighers load the skill and carry a tier line"
 for stem in $WEIGHERS; do
   f="$AGENTS/$stem.md"
   if [ ! -f "$f" ]; then fail "@$stem is missing from templates/agents/"; continue; fi
   if has_weight_skill "$f"; then pass "@$stem references dispatch-weight"
   else fail "@$stem does not reference dispatch-weight"; fi
-  if fenced "$f" | grep -qF 'weight'; then
-    pass "@$stem's output-format block has a weight line"
+  if fenced "$f" | grep -qF 'tier'; then
+    pass "@$stem's output-format block has a tier line"
   else
-    fail "@$stem classifies with nowhere to write the answer (no weight in its output block)"
+    fail "@$stem classifies with nowhere to write the answer (no tier in its output block)"
   fi
 done
 fi
@@ -333,24 +338,18 @@ fi
 # and is fatal on its own — it exists only for the skill, so a second copy is a
 # second threshold, and it going missing means the number was silently re-blanked.
 #
-# The last two markers are #135's addition. The skill gained a SECOND body of
-# content — the id-to-tier alias table — and the original four markers are the
-# CLASSIFICATION criteria only, so A4 was guarding half the file it guards. Both
-# strings come from the table's header row, so a template that copies the header
-# scores 2 and is caught on its own. The row regex below covers the other half:
-# copying the ROWS without the header. That is the real freeze risk here — the
-# alias set is a fact about the harness, not about this playbook, and a second
-# copy of it rots silently, which is exactly what A4 exists to stop.
+# The last two markers guard the skill's SECOND body of content. Since #233 that is
+# the six-tier ladder and the pin rule (it was #135's id-to-alias table, now gone):
+# the ladder's header row and the pin rule's own heading. A template that copies
+# the ladder header and restates the pin rule scores 2 and is caught on its own.
+# Copied ladder ROWS without the header are T3's job, not this guard's.
 MARKERS='placeholder seam
 multiple callers
 more than one repo
 several findings against one track
-the model id contains
-dispatch alias'
+| tier | model | effort |
+A pin is a minimum'
 FATAL_MARKER='touches **more than 3 files**'
-# An id-to-alias row: first two cells carrying the same family word. Prose that
-# merely mentions sonnet cannot match it; a copied table row cannot avoid it.
-FATAL_ROW_RE='^\|[^|]*sonnet[^|]*\|[^|]*sonnet[^|]*\|'
 
 if want A4; then
 banner "A4 · the criteria live in the skill and nowhere else under templates/"
@@ -366,7 +365,6 @@ done <<EOF
 $MARKERS
 EOF
 grep -qF "$FATAL_MARKER" "$SKILL" 2>/dev/null || missing="$missing [$FATAL_MARKER]"
-grep -qE "$FATAL_ROW_RE" "$SKILL" 2>/dev/null || missing="$missing [id-to-alias row]"
 if [ -z "$missing" ]; then pass "the skill still states every criterion the guard looks for"
 else fail "criteria left the skill:$missing — the guard below is guarding nothing"; fi
 
@@ -382,10 +380,6 @@ EOF
   rel="${f#"$REPO"/}"
   if grep -qF "$FATAL_MARKER" "$f"; then
     fail "$rel carries $FATAL_MARKER — a second copy of the threshold"
-    clean=no
-  fi
-  if grep -qE "$FATAL_ROW_RE" "$f"; then
-    fail "$rel carries an id-to-alias table row — a second copy of the alias set"
     clean=no
   fi
   if [ "$n" -ge 2 ]; then
@@ -501,24 +495,21 @@ fi
 fi
 
 # ---------------------------------------------------------------- A7
-# Floor-exempt agents really are at the floor. An editing agent excluded from
-# weighting is only excluded because a weight could not raise it anyway — which
-# is true ONLY if it already pins the strong tier.
+# No editing agent pins a model. Since #233 an editor's model AND effort come from
+# the tier its dispatch carries (dispatch-weight's ladder); a `model:` pin on one
+# would be a floor the tier cannot lower, and nothing else here would notice.
 #
-# Catches: an agent exempted for the wrong reason. That mistake has already been
-# made here once: @integration-tester holds edit verbs, so the claim that it "is
-# not an implementation dispatch" was wrong. It is exempt because of its floor,
-# and this asserts the floor rather than the claim.
+# Catches: an editor that quietly regains a pin. This used to assert the opposite
+# shape — a floor-exempt editor pinned to <strong-model-id> — and that token is
+# gone from every template, so the exemption arm is gone with it.
 if want A7; then
-banner "A7 · every floor-exempt editing agent pins the strong tier"
+banner "A7 · no editing agent pins a model"
 for stem in $(printf '%s\n' "$EDITORS" | sed '/^$/d'); do
   m="$(fm_field "$AGENTS/$stem.md" model)"
   if [ -z "$m" ]; then
-    pass "@$stem pins no model — weight-eligible, covered by A2"
-  elif [ "$m" = "<strong-model-id>" ]; then
-    pass "@$stem is floor-exempt and pinned to <strong-model-id>"
+    pass "@$stem pins no model — its tier comes from the dispatch"
   else
-    fail "@$stem edits code, is excluded from weighting, and pins '$m' instead of <strong-model-id>"
+    fail "@$stem edits code and pins '$m' — an editor takes its model from the tier, never a pin"
   fi
 done
 fi
@@ -526,12 +517,11 @@ fi
 # ---------------------------------------------------------------- A11
 # Catches: issue #135. The two model-id placeholders shipped UPPERCASE, which
 # is this repo's reserved namespace for prose the installer must never fill —
-# so even a working fill mechanism could never reach them. And a filled-in id
-# is not itself usable: the dispatch `model:` field takes a tier alias, never
-# a full id (docs/shared/07-the-flows.md), so a table has to map one to the
-# other, and the three commands have to point at it.
+# so even a working fill mechanism could never reach them. Since #233 the ids
+# are gone altogether: every dispatch sets model and effort from one row of
+# dispatch-weight's ladder, and the three commands point at that skill.
 if want A11; then
-banner "A11 · the model-id tokens are lowercase and a live install can act on them"
+banner "A11 · no model-id token survives, and the three commands point at the ladder"
 
 # A11a — Catches: the tokens still living in the UPPERCASE, never-fill
 # namespace anywhere under templates/.
@@ -541,62 +531,38 @@ else
   pass "A11a: <MODEL-CHEAP-ID> / <MODEL-STRONG-ID> appear nowhere under templates/"
 fi
 
-# A11b — Catches: a command that drops one of the two ids while rewriting the
-# light/heavy arms. Each of the three dispatch sites must reference BOTH
-# backticked tokens, exactly once each.
-A11B_MISSING=""
-for c in start-ticket fix-ticket build-chart-ticket; do
-  f="$COMMANDS/$c.md"
-  if [ ! -f "$f" ]; then A11B_MISSING="$A11B_MISSING $c(missing-file)"; continue; fi
-  # shellcheck disable=SC2016
-  n_strong=$(grep -oF -- '`<strong-model-id>`' "$f" 2>/dev/null | wc -l | tr -d ' ')
-  # shellcheck disable=SC2016
-  n_fast=$(grep -oF -- '`<fast-model-id>`' "$f" 2>/dev/null | wc -l | tr -d ' ')
-  [ "$n_strong" = "1" ] || A11B_MISSING="$A11B_MISSING $c(strong=$n_strong)"
-  [ "$n_fast" = "1" ] || A11B_MISSING="$A11B_MISSING $c(fast=$n_fast)"
-done
-chk "$([ -z "$A11B_MISSING" ] && echo 0 || echo 1)" \
-   "A11b: all three commands reference \`<strong-model-id>\` and \`<fast-model-id>\` exactly once (missing:${A11B_MISSING:- none})"
+# A11b — Catches: a template that still carries a retired model-id token. The
+# installer no longer asks for either id, so a surviving token ships verbatim.
+A11B_HITS="$(grep -rlF -e '<strong-model-id>' -e '<fast-model-id>' "$TEMPLATES" 2>/dev/null \
+  | sed "s|^$REPO/||" | tr '\n' ' ')"
+chk "$([ -z "$A11B_HITS" ] && echo 0 || echo 1)" \
+   "A11b: no \`<strong-model-id>\` or \`<fast-model-id>\` under templates/ (found in:${A11B_HITS:- none})"
 
-# A11c — Anchor first (the A4 shape): assert the id-to-tier table lives in
-# SKILL.md BEFORE asserting the three commands reference it, so the guard
-# below can never pass while guarding nothing. The ORDER is the important half
-# and does not change: the anchor is checked first, and both assertions fail in
-# the else arm, so the guard can never pass over a missing table.
-#
-# The anchor is the MAPPING, not the word. `\|.*sonnet.*\|` matched any table row
-# anywhere in the skill that happened to name sonnet — the table could have been
-# replaced wholesale by an unrelated row and the anchor would still have held.
-# Assert the two things that make it a mapping: the header cell that names what
-# the left column is, and a row whose FIRST TWO cells both carry the same family
-# word, which is what an id-to-alias row looks like and what a prose mention
-# never does.
-A11C_ANCHOR=0
-grep -qF 'the model id contains' "$SKILL" 2>/dev/null || A11C_ANCHOR=1
-grep -qE '^\|[^|]*sonnet[^|]*\|[^|]*sonnet[^|]*\|' "$SKILL" 2>/dev/null || A11C_ANCHOR=1
-if [ "$A11C_ANCHOR" = "0" ]; then
-  pass "A11c: an id-to-tier mapping row (not just the word sonnet) exists in SKILL.md"
+# A11c — Anchor first (the A4 shape): assert the ladder lives in SKILL.md BEFORE
+# asserting the three commands point at it, so the guard below can never pass
+# while guarding nothing. The anchor is the ladder's header row, not a word.
+# Each command must then hold ONE sentence naming `tier`, `effort` and
+# `dispatch-weight` together — `dispatch-weight` is named several times for
+# unrelated reasons, so a bare co-occurrence test guards nothing. CRs are
+# stripped BEFORE newlines are flattened (on Windows the wrap is "\r\n"); the
+# flattened text is then cut into sentences at each period.
+if grep -qF '| tier | model | effort |' "$SKILL" 2>/dev/null; then
+  pass "A11c: the tier/model/effort ladder header exists in SKILL.md"
   A11C_MISSING=""
   for c in start-ticket fix-ticket build-chart-ticket; do
     f="$COMMANDS/$c.md"
-    # The two words must be in the SAME pointer sentence, not merely both
-    # present somewhere in the file — `dispatch-weight` is named several times
-    # for unrelated reasons, so a bare co-occurrence test guards nothing.
-    # Newlines are flattened first: the sentence wraps in two of the three. CRs are
-    # stripped BEFORE the flatten — on Windows the wrap is "\r\n", so flattening
-    # newlines alone leaves a stray \r inside the span this pattern has to cross.
-    if [ -f "$f" ] && tr -d '\r' <"$f" | tr '\n' ' ' \
-         | grep -qE 'id-to-tier mapping[^.]*dispatch-weight'; then
+    if [ -f "$f" ] && tr -d '\r' <"$f" | tr '\n' ' ' | tr '.' '\n' \
+         | grep -F 'dispatch-weight' | grep -wF 'tier' | grep -qwF 'effort'; then
       :
     else
       A11C_MISSING="$A11C_MISSING $c"
     fi
   done
   chk "$([ -z "$A11C_MISSING" ] && echo 0 || echo 1)" \
-     "A11c: all three commands point at the SKILL.md mapping (missing:${A11C_MISSING:- none})"
+     "A11c: all three commands hold one sentence naming tier, effort and dispatch-weight (missing:${A11C_MISSING:- none})"
 else
-  fail "A11c: an id-to-tier mapping row (not just the word sonnet) exists in SKILL.md — the guard below would be guarding nothing"
-  fail "A11c: all three commands point at the SKILL.md mapping (skipped — anchor missing)"
+  fail "A11c: the tier/model/effort ladder header exists in SKILL.md — the guard below would be guarding nothing"
+  fail "A11c: all three commands hold one sentence naming tier, effort and dispatch-weight (skipped — anchor missing)"
 fi
 fi
 
@@ -1905,8 +1871,8 @@ a12 "A12.3 · the required response to an overrun is report-and-stop" \
 # different reasons.
 a12 "A12.4 · repo-reviewer scopes the review to the delta" \
     "$A12_REVIEWER" 'Scope to the delta.'
-a12 "A12.4 · repo-reviewer takes its depth from the weight the work already carries" \
-    "$A12_REVIEWER" 'Depth is proportional to the weight the work already carries'
+a12 "A12.4 · repo-reviewer takes its depth from the tier each track ran at" \
+    "$A12_REVIEWER" 'Depth follows the tier each track ran at'
 a12 "A12.4 · repo-reviewer prefers running a check to reasoning about one" \
     "$A12_REVIEWER" 'Prefer running a check to reasoning about one.'
 
@@ -2294,6 +2260,9 @@ terminal_class() {
     tdd|to-spec|wait-what|next-steps|engineering-standards|review-guidelines)       printf 'not-terminal' ;;
     # run inside a gate of another flow, and a generation template
     context-checkpoint|write-core)                                                  printf 'not-terminal' ;;
+    # a session mode and its per-dispatch pre-flight: they shape how a flow runs
+    # and hand back nothing of their own
+    orchestrator-mode|check-code)                                                   printf 'not-terminal' ;;
     *)                                                                              printf 'UNCLASSIFIED' ;;
   esac
 }
@@ -2511,6 +2480,693 @@ for uid in sorted(u):
 else
   printf '    SKIP  python — no working python3 or python, so N4 NOT run\n'
 fi
+fi
+
+# ---------------------------------------------------------------- T1-T20
+# The six-tier ladder (#233). Each T guards one rule of templates/skills/dispatch-weight,
+# or one place that must follow it. Four are carried elsewhere and not repeated here:
+# T9 is A11c above, T4's presence half is A3, T14 and T11's discover edges are the
+# installer suite's DP1, and T19 is the installer suite's P1/UB1.
+#
+# A rule that is present only in prose fails OPEN: a dispatcher that never reads it
+# produces the same shape of result, at a different price. So every rule is probed by
+# its own words, and every "nowhere else" scan has a scratch control that must fire.
+# The SC2016 directives below are deliberate: those patterns match literal backticks.
+
+# joined_raw FILE — the file as one line: CRs stripped, newlines to spaces, every other
+# byte kept. joined() strips backticks and asterisks; this keeps them, for the probes
+# that are ABOUT backticks (T5's `light` or `heavy`).
+joined_raw() { tr -d '\r' < "$1" | tr '\n' ' ' | tr -s ' \t'; }
+
+# sentences FILE — joined() cut at each period, one sentence per line. A probe that needs
+# two phrases in ONE sentence reads this, so neither a wrap nor a distant mention pairs them.
+sentences() { joined "$1" | tr '.' '\n'; }
+
+# md_files DIR... — every markdown file under the given dirs, sorted
+md_files() { find "$@" -name '*.md' -type f 2>/dev/null | sort; }
+
+T_CTRL="$SCRATCH/t-controls"
+
+# ---- T1
+# Catches: a ladder row edited, dropped or doubled. Model and effort are read from ONE
+# row together, so a changed cell re-prices every dispatch at that tier. The expected
+# rows are the issue's v1 ladder, literally; a deliberate change edits them here AND
+# bumps the ladder version (T6).
+if want T1; then
+banner "T1 · dispatch-weight's ladder is six rows of tier, model and effort"
+T1_WANT='| trivial | haiku | high |
+| light | sonnet | medium |
+| standard | sonnet | high |
+| heavy | opus | medium |
+| deep | opus | high |
+| critical | opus | xhigh |'
+T1_GOT="$(tr -d '\r' < "$SKILL" 2>/dev/null \
+  | awk '/^\| tier \| model \| effort \|$/{f=1; next} f && /^\|[- |]*\|$/{next} f && !/^\|/{exit} f')"
+if [ "$T1_GOT" = "$T1_WANT" ]; then
+  pass "T1: the ladder is the six v1 rows, trivial haiku/high up to critical opus/xhigh"
+else
+  fail "T1: the ladder is the six v1 rows (got: $(printf '%s' "$T1_GOT" | tr '\n' ';'))"
+fi
+fi
+
+# ---- T2
+# Catches: `low` effort, or `haiku` below `high`, creeping back in a copied row or a
+# model/effort pair. The anchor sentence must stay in the skill, and no row or pair
+# anywhere under templates/ or docs/ may break it.
+# shellcheck disable=SC2016
+t2_bad() {
+  tr -d '\r' < "$1" | grep -nE \
+    -e '^\|[[:space:]]*`?[a-z]+`?[[:space:]]*\|[[:space:]]*`?(haiku|sonnet|opus)`?[[:space:]]*\|[[:space:]]*`?low`?[[:space:]]*\|' \
+    -e '^\|[[:space:]]*`?[a-z]+`?[[:space:]]*\|[[:space:]]*`?haiku`?[[:space:]]*\|[[:space:]]*`?(low|medium)`?[[:space:]]*\|' \
+    -e '(haiku|sonnet|opus)/low([^a-z]|$)' -e 'haiku/medium([^a-z]|$)'
+}
+# shellcheck disable=SC2016
+if want T2; then
+banner "T2 · \`low\` is never used, and \`haiku\` never runs below \`high\`"
+if grep -qF '**`low` is never used, and `haiku` never runs below `high`.**' "$SKILL" 2>/dev/null; then
+  pass "T2: dispatch-weight states that low is never used and haiku never runs below high"
+else
+  fail "T2: dispatch-weight states that low is never used and haiku never runs below high — GONE"
+fi
+T2_HITS=""
+while IFS= read -r f; do
+  for n in $(t2_bad "$f" | cut -d: -f1); do T2_HITS="$T2_HITS ${f#"$REPO"/}:$n"; done
+done <<EOF
+$(md_files "$TEMPLATES" "$REPO/docs")
+EOF
+chk "$([ -z "$T2_HITS" ] && echo 0 || echo 1)" \
+   "T2: no ladder row or model/effort pair below the floor under templates/ or docs/ (found:${T2_HITS:- none})"
+mkdir -p "$T_CTRL" && printf '| trivial | haiku | low |\n| trivial | haiku | medium |\n| light | sonnet | medium |\n' > "$T_CTRL/t2.md"
+chk "$([ "$(t2_bad "$T_CTRL/t2.md" | wc -l | tr -d ' ')" = "2" ] && echo 0 || echo 1)" \
+   "T2: control — a planted haiku/low and haiku/medium row are flagged, sonnet/medium is not"
+fi
+
+# ---- T3
+# Catches: the ladder copied into a second file. A copy is a second ladder, and the
+# day one row changes the two price the same tier differently. (This replaced A4's
+# FATAL_ROW_RE, which matched #135's id table; copied ladder ROWS are only caught here.)
+# shellcheck disable=SC2016
+LADDER_ROW_RE='^\|[[:space:]]*`?(trivial|light|standard|heavy|deep|critical)`?[[:space:]]*\|[[:space:]]*`?(haiku|sonnet|opus)`?[[:space:]]*\|'
+ladder_rows() { tr -d '\r' < "$1" | grep -cE "$LADDER_ROW_RE"; }
+# t3_scan DIR... — every markdown file but the skill that holds a ladder row or header
+t3_scan() {
+  local f n
+  while IFS= read -r f; do
+    [ -n "$f" ] && [ "$f" != "$SKILL" ] || continue
+    n="$(ladder_rows "$f")"
+    if [ "$n" != "0" ] || tr -d '\r' < "$f" | grep -qF '| tier | model | effort |'; then
+      printf '%s(%s rows) ' "${f#"$REPO"/}" "$n"
+    fi
+  done <<EOF
+$(md_files "$@")
+EOF
+}
+if want T3; then
+banner "T3 · the ladder lives in dispatch-weight and nowhere else under templates/"
+chk "$([ "$(ladder_rows "$SKILL" 2>/dev/null)" = "6" ] && echo 0 || echo 1)" \
+   "T3: dispatch-weight holds the one ladder — six rows the row probe matches (anchor)"
+T3_HITS="$(t3_scan "$TEMPLATES")"
+chk "$([ -z "$T3_HITS" ] && echo 0 || echo 1)" \
+   "T3: no other file under templates/ copies a ladder row or header, orchestrator-mode included (found: ${T3_HITS:-none})"
+rm -rf "$T_CTRL/t3" && mkdir -p "$T_CTRL/t3" && printf 'a copy:\n| heavy | opus | medium |\n' > "$T_CTRL/t3/copy.md"
+case "$(t3_scan "$T_CTRL/t3")" in *copy.md*)
+  pass "T3: control — a scratch copy of the ladder rows is named" ;;
+*) fail "T3: control — a scratch copy of the ladder rows is named (the scan is blind)" ;; esac
+fi
+
+# ---- T4 (absence half; A3 holds the presence half)
+# Catches: a weigher's output block still offering the binary answer, so the dispatcher
+# reads `light | heavy` and maps it onto two of six tiers.
+if want T4; then
+banner "T4 · no weigher's output block offers the binary light | heavy"
+for stem in $WEIGHERS; do
+  if fenced "$AGENTS/$stem.md" 2>/dev/null | grep -qE 'light[[:space:]]*\\?\|[[:space:]]*heavy'; then
+    fail "T4: @$stem's output block still offers light | heavy"
+  else
+    pass "T4: @$stem's output block offers no binary light | heavy"
+  fi
+done
+fi
+
+# ---- T5
+# Catches: the two-value scale surviving in prose a reader acts on. Read with backticks
+# kept and lines joined, so a wrapped `light` or `heavy` is still one phrase.
+# shellcheck disable=SC2016
+T5_RE='weight: light|light[[:space:]]*\\?\|[[:space:]]*heavy|`light` or `heavy`'
+# shellcheck disable=SC2016
+if want T5; then
+banner "T5 · no binary light/heavy scale survives under templates/ or docs/"
+T5_HITS=""
+while IFS= read -r f; do
+  [ -n "$f" ] || continue
+  joined_raw "$f" | grep -qE "$T5_RE" && T5_HITS="$T5_HITS ${f#"$REPO"/}"
+done <<EOF
+$(md_files "$TEMPLATES" "$REPO/docs")
+EOF
+chk "$([ -z "$T5_HITS" ] && echo 0 || echo 1)" \
+   "T5: no weight: light, light | heavy, <light|heavy> or \`light\` or \`heavy\` (found:${T5_HITS:- none})"
+mkdir -p "$T_CTRL" && printf 'weight: light\nx light \\| heavy\n<light|heavy>\nthe `light` or\n`heavy` one\n' > "$T_CTRL/t5.md"
+chk "$([ "$(joined_raw "$T_CTRL/t5.md" | grep -oE "$T5_RE" | wc -l | tr -d ' ')" = "4" ] && echo 0 || echo 1)" \
+   "T5: control — all four shapes are found, the wrapped one included"
+fi
+
+# ---- T6
+# Catches: a second shape of the Dispatched: line. The reviewers read the tier each
+# track ran at from it with one grep, so a drifted copy is a track with no tier. The
+# ladder version rides in it: a row change that does not bump the version leaves
+# handoffs that claim a ladder they did not run on.
+# shellcheck disable=SC2016
+if want T6; then
+banner "T6 · one Dispatched: line shape, copied exactly, carrying the ladder version"
+T6_CANON="$(fenced "$SKILL" 2>/dev/null | tr -d '\r' | grep -E '^Dispatched: <model>')"
+chk "$([ -n "$T6_CANON" ] && [ "$(printf '%s\n' "$T6_CANON" | wc -l | tr -d ' ')" = "1" ] && echo 0 || echo 1)" \
+   "T6: dispatch-weight has exactly one canonical Dispatched: line in a fenced block"
+for f in "$COMMANDS/start-ticket.md" "$FLOWS"; do
+  copy="$(tr -d '\r' < "$f" 2>/dev/null | grep -oE '`Dispatched: <model>[^`]*`' | tr -d '`' | head -1)"
+  chk "$([ -n "$T6_CANON" ] && [ "$copy" = "$T6_CANON" ] && echo 0 || echo 1)" \
+     "T6: ${f#"$REPO"/}'s copy of the Dispatched: line equals dispatch-weight's"
+done
+for a in layer-specialist slice-layer-specialist test-planner tester; do
+  joined "$AGENTS/$a.md" 2>/dev/null | grep -qF 'first line is the Dispatched: line, copied verbatim'
+  chk $? "T6: @$a makes the Dispatched: line its handoff's first line, copied verbatim"
+done
+for f in "$SKILL" "$COMMANDS/start-ticket.md" "$FLOWS"; do
+  grep -qF 'ladder: v1' "$f" 2>/dev/null
+  chk $? "T6: ${f#"$REPO"/} carries ladder: v1"
+done
+T6_VER="$(tr -d '\r' < "$SKILL" 2>/dev/null | sed -n 's/.*Ladder version: \(v[0-9][0-9]*\)\..*/\1/p' | head -1)"
+T6_LINEVER="$(printf '%s' "$T6_CANON" | sed -n 's/.*; ladder: \(v[0-9][0-9]*\))$/\1/p' | head -1)"
+chk "$([ -n "$T6_VER" ] && [ "$T6_VER" = "$T6_LINEVER" ] && echo 0 || echo 1)" \
+   "T6: the ladder's version line and the Dispatched: line name the same version (${T6_VER:-none} / ${T6_LINEVER:-none})"
+fi
+
+# ---- T7
+# Catches: one of the ladder's rules dropped in a rewrite. Each is probed by its own
+# words in the joined skill (backticks and bold stripped, wraps joined), one line each,
+# so the FAIL names the rule that went.
+if want T7; then
+banner "T7 · dispatch-weight states each approval and repeat rule"
+T7_TEXT="$(joined "$SKILL" 2>/dev/null)"
+while IFS='|' read -r label probe; do
+  [ -n "$probe" ] || continue
+  case "$T7_TEXT" in *"$probe"*) pass "T7: $label" ;; *) fail "T7: $label — GONE" ;; esac
+done <<'EOF'
+borderline goes to the higher tier|borderline goes to the higher tier
+tiers are approved once, at the plan gate|The plan file records them as one approved tier: line per track
+deep, critical and above-approved dispatches ask first|Always asks first: deep and critical; any step up; every repeat (no silent repeat); any dispatch above its approved tier
+review always runs|Review always runs; only its tier scales with the diff.
+the reviewer tier has one definition|The reviewer tier for a repo is the highest tier any track in that repo ran at
+the agent at fault gets one tier up, after asking|propose one tier up, for that agent only, with cause: agent and needs-user: yes
+a pass the agent did not cause asks|The agent is not at fault: ask
+a pin is a minimum|never lowers a dispatch; it can only raise it
+an opus tier needs a depth reason|The opus tiers need a depth reason.
+EOF
+fi
+
+# ---- T8
+# Catches: a sentence that contradicts the ladder — a cheaper-wins tie, a skipped
+# review, a silent repeat loop, or the old automatic escalation. Read joined, so a wrap
+# or a backtick does not hide one (D7). "One re-ask" is scoped to the two walks: in
+# grilling it is a question to the user, not a dispatch repeat (D6).
+T8_RE='[Tt]ake the cheaper|the cheaper one|[Ss]kip review|Repeat until ALIGNED|Repeat until green|never below the tier|[Ee]scalate automatically'
+# shellcheck disable=SC2016
+if want T8; then
+banner "T8 · no template or doc contradicts the ladder"
+T8_HITS=""
+while IFS= read -r f; do
+  [ -n "$f" ] || continue
+  hit="$(joined "$f" | grep -oE "$T8_RE" | sort -u | tr '\n' ',' | sed 's/,$//')"
+  [ -n "$hit" ] && T8_HITS="$T8_HITS ${f#"$REPO"/}[$hit]"
+done <<EOF
+$(md_files "$TEMPLATES" "$REPO/docs")
+EOF
+chk "$([ -z "$T8_HITS" ] && echo 0 || echo 1)" \
+   "T8: no take-the-cheaper, skip review, Repeat until, never below the tier or escalate automatically (found:${T8_HITS:- none})"
+T8_WALK=""
+for c in feeling-lucky feeling-very-lucky; do
+  joined "$COMMANDS/$c.md" 2>/dev/null | grep -qF 'One re-ask' && T8_WALK="$T8_WALK $c"
+done
+chk "$([ -z "$T8_WALK" ] && echo 0 || echo 1)" \
+   "T8: neither walk carries One re-ask — a repeat asks first (found:${T8_WALK:- none})"
+mkdir -p "$T_CTRL" && printf 'Repeat until\n`ALIGNED`, then **skip** review.\n' > "$T_CTRL/t8.md"
+chk "$([ "$(joined "$T_CTRL/t8.md" | grep -oE "$T8_RE" | wc -l | tr -d ' ')" = "2" ] && echo 0 || echo 1)" \
+   "T8: control — a wrapped Repeat until ALIGNED and a bold skip review are both found"
+fi
+
+# ---- T10
+# Catches: a pin coming back. Since #233 a dispatch sets model and effort from the tier;
+# a pin is a minimum under it. Only the three lookup agents pin, each at the trivial row
+# (haiku/high); any other pin raises every dispatch of that agent, silently.
+T10_EXPECTED="repo-gatherer serena-lookup ticket-analyzer"
+if want T10; then
+banner "T10 · only the three lookup agents pin, each haiku/high; no agent pins effort alone"
+T10_PINNED=""; T10_BAD=""
+for stem in $(stems "$AGENTS"); do
+  m="$(fm_field "$AGENTS/$stem.md" model | tr -d '\r')"
+  e="$(fm_field "$AGENTS/$stem.md" effort | tr -d '\r')"
+  if [ -n "$m" ]; then
+    T10_PINNED="$T10_PINNED $stem"
+    [ "$m" = "haiku" ] && [ "$e" = "high" ] || T10_BAD="$T10_BAD $stem($m/${e:-no effort})"
+  elif [ -n "$e" ]; then
+    T10_BAD="$T10_BAD $stem(effort $e)"
+  fi
+done
+chk "$([ "$(setlike "$T10_PINNED")" = "$(setlike "$T10_EXPECTED")" ] && echo 0 || echo 1)" \
+   "T10: the agents that pin a model are exactly [$T10_EXPECTED] (got: [$(setlike "$T10_PINNED")])"
+chk "$([ -z "$T10_BAD" ] && echo 0 || echo 1)" \
+   "T10: every pin is haiku/high and no agent pins effort without a model (found:${T10_BAD:- none})"
+fi
+
+# ---- T11 (frontmatter; the discover edges are the installer suite's DP1)
+# Catches: a new skill that ships unreachable — a name that is not its directory, no
+# description to trigger on, or check-code made user-only, so no flow can load it before
+# a code dispatch. (orchestrator-mode is model-invocable too since the 2026-12-20 ruling,
+# so flows can load it at step 0; that half is the orchestrator-contract section's.)
+if want T11; then
+banner "T11 · orchestrator-mode and check-code ship with sound frontmatter"
+for s in orchestrator-mode check-code; do
+  f="$TEMPLATES/skills/$s/SKILL.md"
+  if [ ! -f "$f" ]; then fail "T11: templates/skills/$s/SKILL.md exists"; continue; fi
+  chk "$([ "$(fm_field "$f" name | tr -d '\r')" = "$s" ] && echo 0 || echo 1)" "T11: $s's name: is its directory"
+  chk "$([ -n "$(fm_field "$f" description | tr -d '\r')" ] && echo 0 || echo 1)" "T11: $s has a description"
+done
+chk "$([ -z "$(fm_field "$TEMPLATES/skills/check-code/SKILL.md" disable-model-invocation 2>/dev/null | tr -d '\r')" ] && echo 0 || echo 1)" \
+   "T11: check-code stays model-invocable (no disable-model-invocation)"
+fi
+
+# ---- T12
+# Catches: a ported skill that still names the author's own agents or paths. Every
+# agent-shaped name in the two skills — an @handle, or a backticked hyphenated or
+# Capitalised word — must be something that ships: an agent, a skill, a command, a
+# harness built-in, or a term another shipped skill already uses. All derived from disk.
+T12_BUILTINS='general-purpose Explore Plan statusline-setup claude-code-guide'
+# shellcheck disable=SC2016,SC2086
+t12_known() {
+  local d
+  stems "$AGENTS"; skill_dirs; stems "$COMMANDS"
+  printf '%s\n' $T12_BUILTINS
+  for d in $(skill_dirs); do
+    case "$d" in orchestrator-mode|check-code) continue ;; esac
+    [ -f "$TEMPLATES/skills/$d/SKILL.md" ] || continue
+    tr -d '\r' < "$TEMPLATES/skills/$d/SKILL.md" | grep -oE '`[^`]+`' | tr -d '`'
+  done
+}
+# t12_unknown FILE KNOWN — the agent-shaped names in FILE that nothing ships
+# shellcheck disable=SC2016
+t12_unknown() {
+  local t
+  { tr -d '\r' < "$1" | grep -oE '(^|[^A-Za-z0-9_.])@[a-z][a-z0-9-]*' | sed 's/.*@//'
+    tr -d '\r' < "$1" | grep -oE '`[^`]+`' | tr -d '`' | grep -E '^([a-z]+(-[a-z]+)+|[A-Z][a-z]+)$'
+  } | sort -u | while IFS= read -r t; do
+    printf '%s\n' "$2" | grep -qxF "$t" || printf '%s ' "$t"
+  done
+}
+T12_DRIVE_RE='(^|[^A-Za-z0-9])[A-Za-z]:[\\/]'
+# shellcheck disable=SC2016
+if want T12; then
+banner "T12 · the two new skills are generic: shipped agent types only, no drive paths"
+T12_KNOWN="$(t12_known | sort -u)"
+for s in orchestrator-mode check-code; do
+  f="$TEMPLATES/skills/$s/SKILL.md"
+  [ -f "$f" ] || { fail "T12: templates/skills/$s/SKILL.md exists"; continue; }
+  u="$(t12_unknown "$f" "$T12_KNOWN")"
+  chk "$([ -z "$u" ] && echo 0 || echo 1)" "T12: every agent type $s names ships or is a harness built-in (unknown: ${u:-none})"
+  d="$(tr -d '\r' < "$f" | grep -nE "$T12_DRIVE_RE" | cut -d: -f1 | tr '\n' ' ')"
+  chk "$([ -z "$d" ] && echo 0 || echo 1)" "T12: $s holds no drive-letter path (lines: ${d:-none})"
+done
+mkdir -p "$T_CTRL" && printf '%s\n' 'use `dotnet-dev` or @python-dev, never `general-purpose`, from C:\Users\someone' > "$T_CTRL/t12.md"
+T12_CU="$(t12_unknown "$T_CTRL/t12.md" "$T12_KNOWN")"
+case "$T12_CU" in *dotnet-dev*python-dev*|*python-dev*dotnet-dev*)
+  case "$T12_CU" in *general-purpose*) fail "T12: control — a built-in is not flagged (got: $T12_CU)" ;;
+  *) pass "T12: control — a backticked and an @ personal agent are flagged, a built-in is not" ;; esac ;;
+*) fail "T12: control — a backticked and an @ personal agent are flagged (got: ${T12_CU:-nothing})" ;; esac
+tr -d '\r' < "$T_CTRL/t12.md" | grep -qE "$T12_DRIVE_RE"
+chk $? "T12: control — a planted C:\\ path is found"
+fi
+
+# ---- T13
+# Catches: review made conditional again (build-chart used to skip it until a repo was
+# finished). Its tier scales with the diff; whether it runs does not.
+if want T13; then
+banner "T13 · review is unconditional in the three code commands"
+for c in start-ticket fix-ticket build-chart-ticket; do
+  joined "$COMMANDS/$c.md" 2>/dev/null | grep -qE 'Review (always runs|— always)'
+  chk $? "T13: /$c says review always runs"
+done
+if joined "$COMMANDS/build-chart-ticket.md" 2>/dev/null | grep -qE '[Ss]kip review'; then
+  fail "T13: /build-chart-ticket has no skip review"
+else
+  pass "T13: /build-chart-ticket has no skip review"
+fi
+fi
+
+# ---- T15
+# Catches: the judge dispatched whatever the gate approved, or a per-repo reviewer that
+# writes the consolidated verdict itself when the judge is skipped — two writers, one file.
+if want T15; then
+banner "T15 · the judge runs only on approved final review: run; repo-reviewer has the final: yes branch"
+for c in start-ticket fix-ticket build-chart-ticket; do
+  sentences "$COMMANDS/$c.md" 2>/dev/null | grep -F 'approved final review: run' | grep -qF 'release-reviewer'
+  chk $? "T15: /$c gates @release-reviewer on approved final review: run, in one sentence"
+done
+RR="$AGENTS/repo-reviewer.md"
+joined "$RR" 2>/dev/null | grep -qF 'When your prompt says final: yes'
+chk $? "T15: @repo-reviewer carries the final: yes branch"
+T15_SELF="$(tr -d '\r' < "$RR" 2>/dev/null | awk '/^## You must NOT/{s=1; next} /^## /{s=0} !s' \
+  | tr -d '*\140' | tr '\n' ' ' | tr -s ' \t' | grep -oE '[Ww]rites? (the )?(consolidated |final )?repo-reviewer\.md')"
+chk "$([ -z "$T15_SELF" ] && echo 0 || echo 1)" \
+   "T15: @repo-reviewer never names itself as the writer of repo-reviewer.md (found: ${T15_SELF:-none})"
+fi
+
+# ---- T16
+# Catches: an agent that can need the user with nowhere to say so. A subagent cannot ask;
+# its needs-user: field is the only way the question reaches the person who approves.
+if want T16; then
+banner "T16 · needs-user appears in the output of the weighers, integration-tester and tester"
+for stem in $WEIGHERS integration-tester tester; do
+  fenced "$AGENTS/$stem.md" 2>/dev/null | grep -qF 'needs-user'
+  chk $? "T16: @$stem's output block has a needs-user field"
+done
+sentences "$AGENTS/tester.md" 2>/dev/null | grep -F 'hands the run back' | grep -qF 'needs-user: yes'
+chk $? "T16: @tester's hand-back carries needs-user: yes"
+fi
+
+# ---- T17
+# Catches: an unattended walk that dispatches above the tier the user approved at launch,
+# or keeps going on a steward answer too vague to build. Both walks halt on both. The two
+# tables differ in shape by design; only the halting reasons must agree (D10).
+# shellcheck disable=SC2016
+if want T17; then
+banner "T17 · both walks halt on tier and on a vague steward answer; the launch default is heavy"
+for c in feeling-lucky feeling-very-lucky; do
+  f="$COMMANDS/$c.md"
+  tr -d '\r' < "$f" 2>/dev/null | grep -qE '^\|.*\|[[:space:]]*`tier`[[:space:]]*\|[[:space:]]*$'
+  chk $? "T17: /$c's halt table has a tier row"
+  tr -d '\r' < "$f" 2>/dev/null | grep -qE "^\|.*the steward.s answer is too vague.*\|[[:space:]]*\`fog\`[[:space:]]*\|[[:space:]]*\$"
+  chk $? "T17: /$c's fog row covers the steward's answer being too vague"
+done
+grep -qF 'Offer `heavy` as the default' "$COMMANDS/feeling-lucky.md" 2>/dev/null
+chk $? "T17: /feeling-lucky offers heavy as the launch max tier's default"
+fi
+
+# ---- T18
+# Catches: a gate that approves tiers without writing them down, so a resumed session
+# re-asks, or dispatches unapproved. Every gate writes approved tier: lines, and
+# /resume-ticket reads them back.
+T18_RE='(as|record) (an |one )?approved tier: lines?'
+if want T18; then
+banner "T18 · every tier gate writes approved tier:, and /resume-ticket reads it"
+for c in start-ticket fix-ticket build-chart-ticket; do
+  joined "$COMMANDS/$c.md" 2>/dev/null | grep -qE "$T18_RE"
+  chk $? "T18: /$c records approved tier: lines at its gate"
+done
+if joined "$COMMANDS/test-ticket.md" 2>/dev/null | grep -qE "$T18_RE" \
+   || joined "$AGENTS/test-planner.md" 2>/dev/null | grep -qE "$T18_RE"; then
+  pass "T18: /test-ticket (or @test-planner) records an approved tier: line at the test-plan gate"
+else
+  fail "T18: /test-ticket (or @test-planner) records an approved tier: line at the test-plan gate"
+fi
+joined "$COMMANDS/resume-ticket.md" 2>/dev/null | grep -qF "Read planner.md's approved tier:"
+chk $? "T18: /resume-ticket reads planner.md's approved tier: lines"
+fi
+
+# ---- T20
+# Catches: the pin rule losing a branch. Each branch is a different answer to "the agent
+# pins X, the tier says Y"; without its worked example a reader picks whichever reading
+# is cheaper. One PASS/FAIL per branch: the rule AND its example.
+if want T20; then
+banner "T20 · dispatch-weight states the three pin branches, each with a worked example"
+T20_TEXT="$(joined "$SKILL" 2>/dev/null)"
+while IFS='|' read -r label rule example; do
+  [ -n "$example" ] || continue
+  case "$T20_TEXT" in *"$rule"*"$example"*) pass "T20: $label" ;; *) fail "T20: $label — rule or example GONE" ;; esac
+done <<'EOF'
+the higher of the pin's row and the tier's row|The dispatch uses whichever of the pin's row and the tier's row sits higher on the ladder.|Example: an agent pins haiku/high (row trivial); the tier is standard → dispatch standard, sonnet/high.
+a model-only pin lifts the model, effort from that row|A model-only pin is a model minimum.|Example: tier standard (sonnet/high) on an opus pin → heavy, opus/medium
+an unrankable pin is reported, not compared|A pin that cannot be ranked|Example: a model: fable pin with tier light → dispatch light, sonnet/medium, and say in the hand-back that the pin was not ranked.
+EOF
+fi
+
+# ---------------------------------------------------------------- O1
+# The orchestrator contract (#233). Every flow loads orchestrator-mode at its step 0, and
+# hands git, memory and tracker writes to three narrow writers. Both halves fail OPEN: a
+# flow with no step 0 just works inline, and a writer whose charter widens just writes more.
+# Not repeated here: `ladder: v1` in start-ticket is T6, check-code's invocability is T11,
+# and the writers' install lists and token fills are the installer suite's.
+O1_HEAD='## Step 0 — orchestrator mode'
+O1_SKILL_FLOWS='charting pitch add-feature cut-backlog adopt bootstrap retro to-questionnaire'
+O1_WRITERS='git-operator memory-writer poster'
+
+# o1_step0 FILE — the body of FILE's step 0 section, CRs stripped; empty when it has none
+o1_step0() { tr -d '\r' < "$1" 2>/dev/null | awk -v h="$O1_HEAD" '$0==h{p=1; next} p && /^## /{exit} p'; }
+
+# o1_dispatched FILE — the @handles on step 0's "Dispatched in this flow:" line, one per line
+o1_dispatched() {
+  o1_step0 "$1" | tr -d '*\140' | tr '\n' ' ' \
+    | grep -oE 'Dispatched in this flow:.*Anything not listed inline' \
+    | grep -oE '(^|[^A-Za-z0-9_.])@[a-z][a-z0-9-]*' | sed 's/.*@//' | sort -u
+}
+
+# o1_fm_ok FILE — the file opens with a --- fence, closes it, and every line between is a
+# key: line or an indented continuation. A stray line there is YAML no harness will parse.
+o1_fm_ok() {
+  tr -d '\r' < "$1" 2>/dev/null | awk '
+    NR==1 { if ($0 != "---") { bad=1; exit } next }
+    $0 == "---" { closed=1; exit }
+    /^[a-z][a-z-]*:/ || /^[[:space:]]+[^[:space:]]/ { next }
+    { bad=1; exit }
+    END { exit (bad || !closed) ? 1 : 0 }'
+}
+
+# o1_flow_files — every file that must open with step 0: each command, and the flow skills
+o1_flow_files() {
+  local s
+  stems "$COMMANDS" | sed "s|^|$COMMANDS/|; s|\$|.md|"
+  for s in $O1_SKILL_FLOWS; do printf '%s\n' "$TEMPLATES/skills/$s/SKILL.md"; done
+}
+
+# shellcheck disable=SC2016
+if want O1; then
+banner "O1 · orchestrator contract: step 0 in every flow, three narrow writers"
+
+# 1. Catches: the typed-only flag back on orchestrator-mode — every step 0 load then fails.
+f="$TEMPLATES/skills/orchestrator-mode/SKILL.md"
+chk "$([ -f "$f" ] && [ -z "$(fm_field "$f" disable-model-invocation | tr -d '\r')" ] && echo 0 || echo 1)" \
+   "O1.1: orchestrator-mode exists and sets no disable-model-invocation"
+
+# 2. Catches: a flow that runs inline because it never loads the mode; and a step 0 in
+# to-spec/to-tickets, which run inside @planner's SPEC dispatch, not as a flow.
+while IFS= read -r f; do
+  rel="${f#"$REPO"/}"
+  h=0; tr -d '\r' < "$f" 2>/dev/null | grep -qxF "$O1_HEAD" || h=1
+  l=0; o1_step0 "$f" | grep -qF 'Load the `orchestrator-mode` skill' || l=1
+  chk "$([ "$h$l" = "00" ] && echo 0 || echo 1)" \
+     "O1.2: $rel has '$O1_HEAD' and loads \`orchestrator-mode\` there (heading:$([ $h = 0 ] && echo ok || echo missing) load:$([ $l = 0 ] && echo ok || echo missing))"
+done <<EOF
+$(o1_flow_files)
+EOF
+for s in to-spec to-tickets; do
+  if tr -d '\r' < "$TEMPLATES/skills/$s/SKILL.md" 2>/dev/null | grep -qE '^## Step 0|Load the `orchestrator-mode` skill'; then
+    fail "O1.2: $s has no step 0 (it runs inside @planner's SPEC mode)"
+  else
+    pass "O1.2: $s has no step 0 (it runs inside @planner's SPEC mode)"
+  fi
+done
+
+# 3. Catches: a step 0 that routes work to an agent nothing ships — the dispatch fails
+# "not found" at run time, mid-flow.
+o1_known="$(stems "$AGENTS")"
+while IFS= read -r f; do
+  rel="${f#"$REPO"/}"
+  hs="$(o1_dispatched "$f")"
+  if [ -z "$hs" ]; then
+    fail "O1.3: $rel's step 0 names its dispatches on a 'Dispatched in this flow:' line"
+    continue
+  fi
+  u="$(printf '%s\n' "$hs" | while IFS= read -r a; do printf '%s\n' "$o1_known" | grep -qxF "$a" || printf '%s ' "$a"; done)"
+  chk "$([ -z "$u" ] && echo 0 || echo 1)" "O1.3: every @agent on $rel's step 0 Dispatched line ships (unknown: ${u:-none})"
+done <<EOF
+$(o1_flow_files)
+EOF
+
+# 4. Catches: a writer that cannot launch (bad frontmatter, name drift), or one that grew a
+# pinned model, code access or the power to dispatch — each widens a charter that is
+# supposed to run an approved list and nothing else.
+for a in $O1_WRITERS; do
+  f="$AGENTS/$a.md"
+  if [ ! -f "$f" ]; then fail "O1.4: templates/agents/$a.md exists"; continue; fi
+  o1_fm_ok "$f"
+  chk $? "O1.4: @$a's frontmatter is fenced and every line in it is a key or a continuation"
+  chk "$([ "$(fm_field "$f" name | tr -d '\r')" = "$a" ] && echo 0 || echo 1)" "O1.4: @$a's name: is its file stem"
+  chk "$([ -z "$(fm_field "$f" model | tr -d '\r')" ] && echo 0 || echo 1)" "O1.4: @$a pins no model:"
+  t="$(fm_field "$f" tools | tr -d '\r')"
+  if [ -z "$t" ]; then fail "O1.4: @$a has a tools: line"; continue; fi
+  if printf '%s\n' "$t" | grep -qi 'serena'; then fail "O1.4: @$a declares no Serena tool"; else pass "O1.4: @$a declares no Serena tool"; fi
+  if printf '%s\n' "$t" | tr ',' '\n' | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' | grep -qxF 'Agent'; then
+    fail "O1.4: @$a has no Agent tool"
+  else
+    pass "O1.4: @$a has no Agent tool"
+  fi
+done
+
+# 5. Catches: a writer with no write tool once installed — it reports success and writes
+# nothing — or a memory-writer that writes without the schema and the lint preloaded.
+t="$(fm_field "$AGENTS/poster.md" tools 2>/dev/null | tr -d '\r')"
+for tok in '<tracker-read-tools>' '<tracker-shell-tools>' '<tracker-write-tools>'; do
+  printf '%s\n' "$t" | grep -qF "$tok"
+  chk $? "O1.5: @poster's tools: carries $tok"
+done
+fm_field "$AGENTS/memory-writer.md" tools 2>/dev/null | grep -qF '<memory-write-tools>'
+chk $? "O1.5: @memory-writer's tools: carries <memory-write-tools>"
+o1_sk="$(fm_skills "$AGENTS/memory-writer.md" 2>/dev/null | sort | tr '\n' ' ')"
+chk "$([ "$o1_sk" = "memory-lint memory-schema " ] && echo 0 || echo 1)" \
+   "O1.5: @memory-writer preloads exactly memory-schema and memory-lint (got: ${o1_sk:-none})"
+
+# 6. Catches: git-operator's refusals thinned in a rewrite. Each is its own line, so the FAIL
+# names the one that went.
+o1_mustnot="$(tr -d '\r' < "$AGENTS/git-operator.md" 2>/dev/null | awk '/^## You must NOT/{s=1; next} /^## /{s=0} s')"
+for x in '--force' '--no-verify' 'reset --hard' 'add -A' 'stash'; do
+  printf '%s\n' "$o1_mustnot" | grep -qF -- "$x"
+  chk $? "O1.6: @git-operator's You must NOT names $x"
+done
+
+# 7. Catches: check-code's old serial rule back — "never start a server yourself" and the
+# "first one for a project" exemption kept route C's server start out of the session.
+f="$TEMPLATES/skills/check-code/SKILL.md"
+for x in 'Never start a server yourself' 'first one for a project'; do
+  chk "$([ -f "$f" ] && ! joined "$f" | grep -qF "$x" && echo 0 || echo 1)" \
+     "O1.7: check-code exists and no longer says \"$x\""
+done
+
+# 8. Catches: the checkpoint run only at named gates, so a run of plain dispatches fills
+# the window unmeasured.
+frontmatter "$TEMPLATES/skills/context-checkpoint/SKILL.md" 2>/dev/null | tr -d '\r' | tr '\n' ' ' | tr -s ' ' \
+  | grep -qF 'after each dispatch returns'
+chk $? "O1.8: context-checkpoint's description runs it after each dispatch returns"
+
+# 9. Catches: the docs still telling the reader orchestrator-mode is typed-only. The rows
+# must exist, so a renamed row cannot pass by absence.
+o1_row="$(tr -d '\r' < "$TEMPLATES/skills/README.md" 2>/dev/null | grep -E '^\| `orchestrator-mode` \|')"
+chk "$([ -n "$o1_row" ] && ! printf '%s' "$o1_row" | grep -qE '[Yy]ou type it' && echo 0 || echo 1)" \
+   "O1.9: templates/skills/README.md's orchestrator-mode row exists and does not say you type it"
+o1_row="$(tr -d '\r' < "$FLOWS" 2>/dev/null | grep -E '^\| \*\*`orchestrator-mode`\*\* \|')"
+chk "$([ -n "$o1_row" ] && ! printf '%s' "$o1_row" | grep -qE '[Yy]ou type it' && echo 0 || echo 1)" \
+   "O1.9: docs/shared/07-the-flows.md's orchestrator-mode row exists and does not say you type it"
+o1_flags="$(tr -d '\r' < "$TEMPLATES/skills/README.md" 2>/dev/null \
+  | awk '/^## On `disable-model-invocation`/{s=1; next} /^## /{s=0} s' | tr '\n' ' ' | grep -oE '[^.]* set it\.' | head -1)"
+chk "$([ -n "$o1_flags" ] && ! printf '%s' "$o1_flags" | grep -qF 'orchestrator-mode' && echo 0 || echo 1)" \
+   "O1.9: skills/README's list of skills that set disable-model-invocation omits orchestrator-mode (got: ${o1_flags:-none})"
+
+# 10. Catches: a second memory writer. memory-writer writes only approved text; any other
+# holder of the token writes whatever it decides.
+o1_mw=""
+for a in $(stems "$AGENTS"); do
+  [ "$a" = "memory-writer" ] && continue
+  fm_field "$AGENTS/$a.md" tools | grep -qF '<memory-write-tools>' && o1_mw="$o1_mw $a"
+done
+chk "$([ -z "$o1_mw" ] && echo 0 || echo 1)" \
+   "O1.10: no agent but @memory-writer declares <memory-write-tools> (found:${o1_mw:- none})"
+
+# Part-2 seams. Catches: a ticket flow that reads or writes inline again, or lost its route
+# to the writer that does it.
+joined "$COMMANDS/resume-ticket.md" 2>/dev/null | grep -qw 'Explore'
+chk "$([ $? = 1 ] && echo 0 || echo 1)" "O1.s2: /resume-ticket dispatches no Explore agent"
+joined "$COMMANDS/resume-ticket.md" 2>/dev/null | grep -qF 'read what follows yourself'
+chk "$([ $? = 1 ] && echo 0 || echo 1)" "O1.s2: /resume-ticket never says read what follows yourself"
+joined "$COMMANDS/build-chart-ticket.md" 2>/dev/null | grep -qF 'from the code yourself'
+chk "$([ $? = 1 ] && echo 0 || echo 1)" "O1.s2: /build-chart-ticket never says from the code yourself"
+joined "$COMMANDS/start-ticket.md" 2>/dev/null | grep -qF 'marked obsolete'
+chk "$([ $? = 1 ] && echo 0 || echo 1)" "O1.s2: /start-ticket's Land approves before writing (no marked obsolete)"
+sentences "$COMMANDS/start-ticket.md" 2>/dev/null | grep -F '@git-operator' | grep -qF -- '-slice-<N>'
+chk $? "O1.s2: /start-ticket cuts each slice branch through @git-operator"
+sentences "$COMMANDS/start-ticket.md" 2>/dev/null | grep -F '@git-operator' | grep -qF 'push -u origin'
+chk $? "O1.s2: /start-ticket pushes through @git-operator"
+sentences "$COMMANDS/build-chart-ticket.md" 2>/dev/null | grep -F '@git-operator' | grep -qF 'rebase origin/'
+chk $? "O1.s2: /build-chart-ticket rebases through @git-operator"
+joined "$COMMANDS/build-chart-ticket.md" 2>/dev/null | grep -qF '@git-operator pushes the branch where'
+chk $? "O1.s2: /build-chart-ticket pushes through @git-operator"
+joined "$COMMANDS/fix-ticket.md" 2>/dev/null | grep -qF '@git-operator pushes where allowlisted'
+chk $? "O1.s2: /fix-ticket's Land pushes through @git-operator"
+joined "$COMMANDS/start-ticket.md" 2>/dev/null | grep -qF 'Dispatch @memory-writer'
+chk $? "O1.s2: /start-ticket's Land writes memory through @memory-writer"
+joined "$COMMANDS/fix-ticket.md" 2>/dev/null | grep -qF '@memory-writer writes them'
+chk $? "O1.s2: /fix-ticket's Land writes memory through @memory-writer"
+tr -d '\r' < "$AGENTS/planner.md" 2>/dev/null | grep -qE '^## SPEC mode'
+chk $? "O1.s2: @planner has a ## SPEC mode section"
+for s in to-spec to-tickets; do
+  joined "$TEMPLATES/skills/$s/SKILL.md" 2>/dev/null | grep -qF '@planner in SPEC mode'
+  chk $? "O1.s2: $s says it runs under @planner in SPEC mode"
+done
+tr -d '\r*\140' < "$COMMANDS/test-ticket.md" 2>/dev/null | grep -qE '^4\. @tester writes test-report\.md'
+chk $? "O1.s2: /test-ticket step 4 is @tester writing test-report.md"
+
+# Part-3 seams. Catches: an unattended walk that runs past a full context window, or
+# settles grilling questions inline instead of through the steward.
+for c in feeling-lucky feeling-very-lucky; do
+  tr -d '\r' < "$COMMANDS/$c.md" 2>/dev/null | grep -qE '^\|.*\|[[:space:]]*`context`[[:space:]]*\|[[:space:]]*$'
+  chk $? "O1.s3: /$c's halt table has a context row"
+done
+joined "$COMMANDS/feeling-lucky.md" 2>/dev/null | grep -qF 'Settle what you can yourself'
+chk "$([ $? = 1 ] && echo 0 || echo 1)" "O1.s3: /feeling-lucky never says Settle what you can yourself"
+
+# The poster's charter. Catches: a poster that rewrites approved text beyond the one
+# placeholder swap, or improvises past a refusal instead of handing back.
+joined "$AGENTS/poster.md" 2>/dev/null | grep -qF 'holds #{<name>}, replace the whole token with the id'
+chk $? "O1.p: @poster's one text change is the #{<name>} placeholder swap"
+joined "$AGENTS/poster.md" 2>/dev/null | grep -qF 'stop, return blocked — <reason>'
+chk $? "O1.p: @poster stops and hands back blocked — <reason>"
+fi
+
+# ---------------------------------------------------------------- CI1
+# The Windows job is a matrix, and each step picks its entry by name. A condition naming
+# an entry the matrix does not list is a suite that silently never runs, and an entry no
+# step names is an empty job: both come out green.
+#
+# Catches: a suite dropped from CI by a rename or a move between matrix entries.
+
+# ci_windows_job — the windows job's lines, CRs stripped
+ci_windows_job() {
+  tr -d '\r' < "$REPO/.github/workflows/tests.yml" \
+    | awk '/^  windows:$/{w=1; next} /^  [^ #]/{w=0} w'
+}
+
+# ci_chunks_of SCRIPT — for each windows step running SCRIPT, the matrix entry it is
+# limited to, or `always`. A step's `- name:` line and comments are not a run of it.
+ci_chunks_of() {
+  ci_windows_job | awk -v s="$1" '
+    function out() { if (hit) print cond; hit=0; cond="always" }
+    BEGIN { cond="always" }
+    /^      - / { out() }
+    /^ *if: matrix\.chunk == / { split($0, a, "\047"); cond=a[2] }
+    index($0, s) && !/^ *#/ && !/- name:/ { hit=1 }
+    END { out() }'
+}
+
+if want CI1; then
+banner "CI1 · every windows matrix entry runs something, and every step's entry exists"
+CI_ENTRIES="$(ci_windows_job | sed -n 's/^ *- chunk: *\([A-Za-z0-9_-]*\) *$/\1/p')"
+CI_CONDS="$(ci_windows_job | sed -n "s/^ *if: matrix\.chunk == '\([^']*\)' *$/\1/p")"
+chk "$([ -n "$CI_ENTRIES" ] && [ -n "$CI_CONDS" ] && echo 0 || echo 1)" \
+   "CI1: control — the windows job's matrix entries and step conditions were both read"
+missing=""
+for c in $CI_CONDS; do
+  printf '%s\n' "$CI_ENTRIES" | grep -qxF "$c" || missing="$missing $c"
+done
+chk "$([ -z "$missing" ] && echo 0 || echo 1)" \
+   "CI1: every step condition names a matrix entry (not listed:${missing:- none})"
+missing=""
+for c in $CI_ENTRIES; do
+  printf '%s\n' "$CI_CONDS" | grep -qxF "$c" || missing="$missing $c"
+done
+chk "$([ -z "$missing" ] && echo 0 || echo 1)" \
+   "CI1: every matrix entry is named by a step (empty:${missing:- none})"
+for s in tests/test-wiring.sh tests/test-docs.sh templates/hooks/test-hooks.sh tests/test-install-ps1.ps1; do
+  chk "$([ -n "$(ci_chunks_of "$s")" ] && echo 0 || echo 1)" "CI1: a windows step runs $s"
+done
+got="$(setlike "$(ci_chunks_of tests/test-wiring.sh)")"
+n="$(printf '%s\n' "$CI_CONDS" | grep -cxF wiring)"
+chk "$([ "$got" = "wiring" ] && [ "$n" = "1" ] && echo 0 || echo 1)" \
+   "CI1: the wiring scrub has a matrix entry to itself (runs in: ${got:-nothing}, steps in wiring: $n)"
 fi
 
 # ---------------------------------------------------------------- tally

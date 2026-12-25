@@ -149,7 +149,7 @@ and `name:` is where it lives.
 
 | `CLAUDE.md` | What you write |
 |---|---|
-| States a model for that layer | that id, in `model:` — **and delete the template's whole `# model:` comment block**, every `#` line of it, because it explains an omission this file no longer has |
+| States a model for that layer | that model, in `model:`, as a family alias where one fits (`haiku`, `sonnet`, `opus`) — a pin is a minimum under the dispatch tier — **and delete the template's whole `# model:` comment block**, every `#` line of it, because it explains an omission this file no longer has |
 | States none, or leaves `<model-id>` unfilled | **omit the field entirely**, and leave the `#` comment exactly as it is |
 
 An unfilled `<model-id>` counts as **absent**, never as a model called `<model-id>`.
@@ -159,7 +159,7 @@ specialist that keeps the comment ships a file which states a model on one line 
 why it states none over the next several — permanently, because this flow never overwrites.
 The comment is not documentation of the field; it is documentation of the *omission*.
 
-**It is a block, not a line** — seven `#` lines on the base template, four on the slice
+**It is a block, not a line** — seven `#` lines on the base template, five on the slice
 variant, and it runs to the last one before `---` or before `# effort:`. Delete all of them
 or none. A partial delete is the worst outcome available: it strips the `# model:` marker
 and leaves the rest as orphaned `#` prose, which no longer reads as being about anything —
@@ -174,10 +174,10 @@ thing about the slice variant, and taking the text from the template in both pla
 keeps a specialist and its slice variant from ever disagreeing about this field.
 
 What the comment says, so you can recognise the right one: **the omission is what makes the
-specialist weight-eligible** — with no pin, the dispatching flow sets the tier for each run,
-cheap for a light dispatch and strong for a heavy one — and a stated model is a **floor**
-under that layer, which a weight can raise above but never drop below. Pinning one is not a
-half-finished decision someone left for you to complete.
+specialist tier-eligible** — with no pin, the dispatching flow sets model and effort from the
+ladder row for each run — and a stated model is a **minimum** under that layer, which a tier
+can raise above but never drop below. Pinning one is not a half-finished decision someone
+left for you to complete.
 
 > **Read the sense, not the string.** The current template *names* the session-inheritance
 > reading in order to deny it — its comment says the omission does **NOT** mean the

@@ -742,6 +742,9 @@ def garden_fixture():
         _mem("svc-ok", "ruling", "Service fallback fixture", "svc", ["svc_only.py"]),
         _mem("lib-unknown", "ruling", "No main branch fixture", "lib", ["lib.py"]),
         _mem("no-repo", "ruling", "No repo fixture", None, ["lib.py"]),
+        _mem("x-both", "contract", "Totals payload read by the service", "app", ["src/Main.py", "svc_only.py"]),
+        _mem("x-lost", "contract", "Queue message shape", "svc", ["svc_only.py", "feat_only.py", "no/such.py"]),
+        _mem("x-ruling", "ruling", "Sibling path outside a contract", "app", ["svc_only.py"]),
     ]
     dump = os.path.join(tmp, "memories.json")
     with open(dump, "wb") as fh:
@@ -817,8 +820,33 @@ def garden_a_deleted_row():
 
 
 @case
+def garden_a_deleted_row_action_offers_obsolete_only_with_a_successor():
+    actions = [r[3] for r in rows_for("a-deleted", "a-source-files")]
+    check(actions == ["update source_files, or mark it obsolete if another memory replaced it"],
+          "a deleted-file row proposes %r" % actions)
+
+
+@case
 def garden_a_checks_main_not_the_working_tree():
     has_row("a-feature", "a-source-files", "feat_only.py")
+
+
+@case
+def garden_a_contract_side_in_another_repo_no_row():
+    no_row("x-both", "a-source-files")
+    no_row("x-both", "setup")
+
+
+@case
+def garden_a_contract_path_on_no_main_branch_is_reported():
+    # feat_only.py sits only on app's feature branch, so no main branch holds it
+    found = [r[2].split("'")[1] for r in rows_for("x-lost", "a-source-files")]
+    check(found == ["feat_only.py", "no/such.py"], "contract rows name %r" % found)
+
+
+@case
+def garden_a_sibling_path_outside_a_contract_is_reported():
+    has_row("x-ruling", "a-source-files", "svc_only.py", "never was")
 
 
 @case

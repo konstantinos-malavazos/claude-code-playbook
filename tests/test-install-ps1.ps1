@@ -301,7 +301,7 @@ New-Item -ItemType Directory -Force -Path $ch10, $ws10 | Out-Null
     '{ "mcpServers": { "serena": { "command": "uvx", "args": ["serena"] }, "forgetful": { "command": "forgetful-mcp" } } }')
 # The same answers as tests/test-installer.sh's FULL list, LF-terminated for bash's read.
 $keys10 = Join-Path $Work 'keys10.in'
-$answers10 = @('', '', '5', '4', '', 'i', '', '', '', '', '', '', '', '', 'y', (ConvertTo-BashPath $ws10), '')
+$answers10 = @('', '', '5', '4', '', 'i', '', '', '', '', '', '', 'y', (ConvertTo-BashPath $ws10), '')
 [IO.File]::WriteAllText($keys10, (($answers10 -join "`n") + "`n"))
 $r10 = Invoke-Installer -Dir $Repo -Log 'install-hook-lib' -Mode 'install' -StdinFile $keys10 `
         -WithEnv @{ HOME = (ConvertTo-BashPath $home10); CLAUDE_HOME = (ConvertTo-BashPath $ch10); PLAYBOOK_SCRIPTED_INPUT = '1' }
@@ -383,38 +383,31 @@ inlog $r12 "no such folder o'k" 'the folder argument arrives whole, spaces and a
 chk ($r12.Code -ne 0) 'exits non-zero for a folder that is not there' "rc=$($r12.Code)"
 notcrashed $r12 'no raw PowerShell error'
 
-# ---------------------------------------------------------------- 13 modelSettings
-# The per-model effort defaults land through this door too. Section 10's install wrote
-# settings.json and section 11's updates replayed it: each recorded model id must carry
-# its effortLevel there, keyed by the full id.
-banner '13 · an install through install.ps1 merges the per-model effort defaults'
+# ---------------------------------------------------------------- 13 no model question
+# The installer asks no model question and writes no modelSettings: every dispatch sets
+# its own model and effort. Section 10's install through this door is the evidence -
+# its output, the manifest it recorded and the settings.json it wrote, which section
+# 11's updates have since replayed.
+banner '13 · an install through install.ps1 asks no model question and writes no modelSettings'
+notinlog $r10 'Which model for the heavy work' 'the install asks no model question'
 $man13 = Join-Path $ch10 '.playbook-install.json'
 $set13 = Join-Path $ch10 'settings.json'
 $values13 = $null
-$models13 = $null
+$doc13 = $null
 if ((Test-Path $man13) -and (Test-Path $set13)) {
     try {
         $values13 = ([IO.File]::ReadAllText($man13) | ConvertFrom-Json).config.placeholders.values
-        $models13 = ([IO.File]::ReadAllText($set13) | ConvertFrom-Json).modelSettings
+        $doc13 = [IO.File]::ReadAllText($set13) | ConvertFrom-Json
     } catch {
         $values13 = $null
     }
 }
-chk ($null -ne $values13) 'read the manifest and settings.json section 10 left' "see $($r10.Log)"
-if ($null -ne $values13) {
-    $want13 = @{ '<strong-model-id>' = 'medium'; '<fast-model-id>' = 'high' }
+chk (($null -ne $values13) -and ($null -ne $doc13)) 'read the manifest and settings.json section 10 left' "see $($r10.Log)"
+if (($null -ne $values13) -and ($null -ne $doc13)) {
     foreach ($tok13 in '<strong-model-id>', '<fast-model-id>') {
-        $id13 = [string]$values13.$tok13
-        $got13 = $null
-        if ($id13 -and $null -ne $models13 -and $models13.PSObject.Properties[$id13]) {
-            $got13 = $models13.$id13.effortLevel
-        }
-        chk ($got13 -eq $want13[$tok13]) "modelSettings[$id13].effortLevel is $($want13[$tok13])" "got '$got13' in $set13"
+        chk (-not $values13.PSObject.Properties[$tok13]) "the manifest records no answer for $tok13" "found one in $man13"
     }
-    $keys13 = @()
-    if ($null -ne $models13) { $keys13 = @($models13.PSObject.Properties | ForEach-Object { $_.Name }) }
-    chk (($keys13.Count -gt 0) -and -not ($keys13 | Where-Object { $_ -notlike '*claude-*' })) `
-        'every modelSettings key is a full model id' "keys: $($keys13 -join ', ')"
+    chk (-not $doc13.PSObject.Properties['modelSettings']) 'settings.json has no modelSettings' "found one in $set13"
 }
 
 Write-Host ''

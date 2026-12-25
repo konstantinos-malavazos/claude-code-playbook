@@ -147,21 +147,20 @@ driver can drive. The other three run once each.
 Both take `--max <n>` for the iteration cap. **Neither is derived from the other.** This
 doc owns the method, and each command states its own halt table in full.
 
-### A heavy weight, with nobody watching
+### A max tier, set before the walk
 
-Every implementer dispatch carries a `light` or `heavy` weight, and the orchestrator escalates
-the heavy ones for that one run
-([shared 07](../shared/07-the-flows.md#model-escalation-cheap-by-default-escalated-by-weight)).
-Attended, a wrong call is visible: you watch an implementer thrash through a signature change
-and you raise it yourself. **Unattended there is nobody to notice**, and the iteration cap is
-the only thing that eventually stops it. So a `heavy` weight here is a **decision point, and
-you settle it before the walk starts**: either **escalate automatically**, or **halt and
-ask**. The trade in one sentence — escalating spends more per ticket and hands you a finished
-track in the morning, halting spends the night and hands you the judgement call on the one
-ticket most likely to need it. Both are defensible; pick the one you would rather explain to
-yourself at breakfast. **Walking a heavy track unattended on the cheap tier is not a third
-option**: that is the run that burns the cap and leaves the repo half-edited, and [a loop
-cannot tell working from failing
+Every dispatch carries a tier, and the tier sets its model and effort
+([shared 07](../shared/07-the-flows.md#dispatch-tiers-model-and-effort-from-one-ladder)).
+Attended, the plan gate approves the tiers and every repeat asks you. **Unattended there is
+nobody to ask**, so both commands ask one question at launch instead: **the max tier for the
+walk**. The default offered is `heavy`, which is what `@decision-steward` starts at. Your
+answer is the approval for every tier up to it — `deep` and `critical` included, if you pick
+them there. **Anything that needs more than the max halts the walk**, reason `tier`, and so
+does a failed pass: a repeat is a thing a person approves, and nobody is there. The trade in
+one sentence — a higher max spends more per night and gets further, a lower one stops sooner
+and hands you the expensive call in the morning. Pick the one you would rather explain to
+yourself at breakfast. There is no option that raises a tier on its own: that is the run
+that burns the budget in the dark, and [a loop cannot tell working from failing
 productively](#the-breaker-fires-in-both-and-that-is-the-point).
 
 **Today that is a narrow case here, deliberately.** Every `make` halts the walk, so the only
@@ -282,6 +281,7 @@ structure exists to catch.
 | only the tail is left | **halt** | continue — it picks your stack |
 | **three `guessed` or `yours` in a row** | **halt** | **halt** |
 | iteration cap reached | **halt** | **halt** |
+| the session context is full — reason `context` | **halt** | **halt** |
 | frontier empty — cleared, stalled, or looks abandoned | **halt** | **halt** |
 | a `prototype`, or a `make` with no chain | **halt** | **halt** |
 | a ticket appears claimed to someone else | **halt** | **halt** |
@@ -333,7 +333,7 @@ human who was absorbing the spend by feeling it.
 
 ## The walk pushes to main
 
-**An iteration that changed the repo commits and pushes when it closes the ticket.** No
+**An iteration that changed the repo has `@git-operator` commit and push when it closes the ticket, and `@poster` posts the comment and the close.** No
 branch, no PR, no waiting, because [stalling a loop to ask for a push is the one thing a
 loop cannot do](07-guardrails-when-solo.md).
 

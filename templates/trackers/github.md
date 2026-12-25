@@ -7,6 +7,8 @@ Install at `~/.claude/tracker.md`. Tickets are GitHub issues. The `gh` CLI does 
 personal repo | no for a private solo repo>`. This answer decides whether writes need
 approval. See the audience rule in [`README.md`](README.md).
 
+**Ticket reference form:** `#<n>`, the `#` kept, as in `#42`.
+
 **No hook backs that approval on this adapter.**
 [`block-mcp-writes.sh`](../hooks/block-mcp-writes.sh) judges MCP tool calls only, and every
 verb here is a `gh` command run through the shell. On a shared repo the approval rule holds
@@ -19,14 +21,14 @@ by instruction alone.
 | Verb | Command |
 |---|---|
 | create | `gh issue create --title "..." --body "..."` (heredoc for multi-line) |
-| read | **two calls, one verb** — `gh api repos/<owner>/<repo>/issues/<n> --jq '.title, .body'` **and** `gh api repos/<owner>/<repo>/issues/<n>/comments --paginate --jq '.[].body'`. The body alone is the question with the answer missing; see [`README.md`](README.md). **Not `gh issue view`**, see traps |
+| read | **two calls, one verb** — `gh api repos/<owner>/<repo>/issues/<n> --jq '.title, .body, [.labels[].name], .parent_issue_url'` **and** `gh api repos/<owner>/<repo>/issues/<n>/comments --paginate --jq '.[].body'`. The first also returns the labels and the parent issue's URL, where there is one. The body alone is the question with the answer missing; see [`README.md`](README.md). **Not `gh issue view`**, see traps |
 | list | `gh issue list --state open --limit 200 --json number,title,labels` |
 | comment | `gh issue comment <n> --body "..."` |
 | close | `gh issue close <n>` |
 | reopen | `gh issue reopen <n>` |
 | edit body | `gh issue edit <n> --body-file <file>` |
 | link child to parent | `gh api repos/<owner>/<repo>/issues/<parent>/sub_issues -X POST -F sub_issue_id=<child-db-id>` |
-| label | `gh issue edit <n> --add-label "..."` / `--remove-label "..."` |
+| label | `gh issue edit <n> --add-label "..."` / `--remove-label "..."`. A label the repo does not have yet is created first: `gh label create "<name>" --repo <owner>/<repo>`, read back with `gh label list --repo <owner>/<repo> --search "<name>"` |
 | claim | `gh api repos/<owner>/<repo>/issues/<n>/assignees -X POST -f "assignees[]=<user>"`, then read it back |
 | mark blocked | `gh api repos/<owner>/<repo>/issues/<child>/dependencies/blocked_by -X POST -F issue_id=<blocker-db-id>` |
 | is this blocked? | `gh api repos/<owner>/<repo>/issues/<n> --jq '.issue_dependencies_summary.blocked_by == 0'` — `true` means takeable |

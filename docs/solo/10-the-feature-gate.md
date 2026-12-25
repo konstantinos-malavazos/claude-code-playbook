@@ -58,9 +58,11 @@ goes back to [charting](03-charting.md), the one place on the path that burns fo
 
 ## The seam check is read-only
 
-The gate starts by running the eight seam checks, and it **changes nothing**. A failing
-check is never fixed here: not a missing memory, not a missing specialist, not one line of
-`CLAUDE.md`.
+The gate starts by checking the eight seam checks, and it **changes nothing**. A read-only
+agent runs seven of them. The session reads the sixth, *the backlog exists*, off the tracker:
+a ticket carrying `From map #N` (`From map <effort-slug>` on a local-markdown tracker) exists only on a board you approved. A check reported as
+skipped, such as Serena on a *no* verdict, counts as holding. A failing check is never fixed
+here: not a missing memory, not a missing specialist, not one line of `CLAUDE.md`.
 
 **Setup has one home, and it is [`/adopt`](09-adoption.md).** Adoption is the stage that
 decides where an existing project enters the path and puts it there. If the feature gate
@@ -117,9 +119,10 @@ meanings, so it gets two cold agents.
 
 **Inward is the new direction.** `/pitch` has no code to read, so its search only goes
 outward. Here the most likely place to find the feature is the product itself. Serena reads
-by symbol, so the answer comes back as `file:line` sites, not a guess from filenames.
-Question 4, *what is the hard part, in this code?*, sends a second inward lookup for what
-depends on the feature's landing site.
+by symbol, so the answer comes back as `file:line` sites, not a guess from filenames. Where
+the repo's Serena verdict is *no*, a read-only general-purpose agent reads instead, and says
+that it did. Question 4, *what is the hard part, in this code?*, sends a second inward lookup
+for what depends on the feature's landing site.
 
 **Outward still matters.** A feature that already exists as a well-kept library is a
 dependency, not a build.
@@ -148,7 +151,8 @@ fire.
 
 **"Found something close" is not the second kill.** `LevelGen.seed()` is half the daily
 challenge, not the daily challenge. It becomes a constraint on the build, never a reason to
-stop.
+stop. When the sites leave doubt whether it works, a read-only agent runs the project's own
+commands to settle it, and a doubt that survives is not a kill.
 
 **Off-destination is a reroute and not a kill, because a kill means "don't build this".**
 A feature that pulls the product somewhere new has not been judged bad. It has raised a
@@ -174,6 +178,15 @@ rule killed it.
 
 **It is a record, not a ticket.** Nothing is worked from it. The route's own tickets carry
 the work, and closing it on creation keeps it out of every open-work query.
+
+**The session posts none of it.** It drafts one batch and shows you every item exactly as it
+will post, on a private tracker too, because every batch holds a close. After your yes,
+`@poster` posts it in one run: any missing label, the `:feature` issue, then its close as its
+own item naming it with a `#{feature}` placeholder, then on a build the route's tickets, which
+quote the verdict's id the same way, and last an edit of the record naming those tickets. The
+close is explicit because no pull request will ever close a record. `@poster` closes nothing
+without that item, and never deletes. The gate writes nothing to the repo, so there is no
+commit, except on a local-markdown tracker, whose tickets are files in it.
 
 **It is not the ideas file.** That file holds **projects**, ideas with no repo yet. A feature
 belongs to a product, so its verdict lives in that product's tracker, next to the code it

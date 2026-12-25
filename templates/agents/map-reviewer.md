@@ -9,8 +9,6 @@ description: >-
   whether the ticket's acceptance criteria are met. Proposes new tickets; never creates
   them. Read-only on production code and on the tracker.
 tools: Read, Grep, Glob, Write, Edit, Bash, <memory-read-tools>, <tracker-read-tools>, mcp__serena__get_symbols_overview, mcp__serena__activate_project, mcp__serena__find_symbol, mcp__serena__find_referencing_symbols, mcp__serena__find_declaration, mcp__serena__find_implementations, mcp__serena__search_for_pattern, mcp__serena__find_file, mcp__serena__list_dir, mcp__serena__read_file
-model: <strong-model-id>
-effort: high
 skills: [code-access]
 ---
 
@@ -87,6 +85,7 @@ failure of the review. Never soften a finding to let a map close.
 Write `reviews/map-review.md` in the chart folder:
 
 ```markdown
+Dispatched: <copied verbatim from the prompt>
 # Map review — <KEY>
 
 **Destination reached:** yes / no / partly — <one line>

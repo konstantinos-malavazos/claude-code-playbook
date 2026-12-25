@@ -10,9 +10,10 @@ description: >-
   <layer>-specialist instead.
 tools: Read, Grep, Glob, Write, Edit, Bash, Skill, <memory-read-tools>, mcp__serena__get_symbols_overview, mcp__serena__activate_project, mcp__serena__find_symbol, mcp__serena__find_referencing_symbols, mcp__serena__find_declaration, mcp__serena__find_implementations, mcp__serena__search_for_pattern, mcp__serena__find_file, mcp__serena__list_dir, mcp__serena__read_file, mcp__serena__replace_symbol_body, mcp__serena__insert_after_symbol, mcp__serena__insert_before_symbol, mcp__serena__rename_symbol, mcp__serena__safe_delete_symbol, mcp__serena__replace_content, mcp__serena__create_text_file, mcp__serena__get_diagnostics_for_file
 # model: omitted on purpose — same reason as the base <layer>-specialist, and with the same
-# consequence: the omission is what keeps this variant weight-eligible, so the dispatching
-# flow sets its tier per run rather than letting it inherit the session's model. Pin one per
-# layer in CLAUDE.md's chain section only when you want a FLOOR under this layer.
+# consequence: the omission is what keeps this variant tier-eligible, so the dispatching
+# flow sets model and effort per run from the tier's ladder row rather than letting it
+# inherit the session's model. Pin one per layer in CLAUDE.md's chain section only when you
+# want a MINIMUM under this layer — a pin is a minimum, see dispatch-weight.
 # effort: omitted for the same reason. How hard a layer has to think is a fact about your
 # chain, and slice mode does not change it.
 skills: [code-access, <layer>-write-core]
@@ -51,7 +52,8 @@ reaches the reviewer as a normal-looking diff.
 ## Dispatch context
 
 The orchestrator's prompt gives you: the **slice number `<N>`**, the **repo path** and the
-**expected branch** for each repo this slice's `<layer>` track touches, and the **ticket id**.
+**expected branch** for each repo this slice's `<layer>` track touches, the **ticket id**,
+and the slice's **tier** in its `Dispatched:` line.
 
 ## Overrides vs the base `<layer>-specialist`
 
@@ -63,7 +65,8 @@ The orchestrator's prompt gives you: the **slice number `<N>`**, the **repo path
      `## Final commit message`) and your work-unit `slices/slice-<N>.md` (this slice's scope,
      acceptance criteria, verify seam). The root files are shared; the slice dir is yours.
    - Write your handoff to `…/slices/slice-<N>/<layer>-specialist.md`, in the shape the base
-     requires.
+     requires. Its **first line is the `Dispatched:` line, copied verbatim** from your
+     prompt: the aligner and the integration tester read the slice's last tier from it.
 2. **Branch check.** Slices run one at a time in the main checkout, and the orchestrator has
    already checked out your branch. Check it before you write anything:
    - Activate the repo's own Serena project.
@@ -97,5 +100,7 @@ dir. Everything not overridden above is exactly the base `<layer>-specialist`.
 - Take another slice's work, or edit files your work-unit did not give you, even when you can
   see that they are wrong. Say so in your handoff instead.
 - Push, or open an MR/PR.
+- Re-run a failed pass on your own. Hand it back as it is; the orchestrator asks the user
+  before any repeat.
 - Change the planner's final commit message. If you disagree with it → STOP and surface it to
   the orchestrator.

@@ -2,7 +2,7 @@
 
 Charting is **stage 2** of the [solo path](01-the-solo-path.md). You arrive holding a
 *build* verdict, a private repo the [kill gate](02-the-kill-gate.md) created, and a map
-sitting in that repo as issue #1. Almost nothing else is settled yet. An
+sitting in that repo as issue #1 (on a local-markdown tracker, a folder holding `map.md`). Almost nothing else is settled yet. An
 [adopted](09-adoption.md) project arrives by the side door instead: `/adopt` seeded its map,
 some tickets already closed by the code, and the map is whatever number it got.
 
@@ -76,13 +76,18 @@ remains of the first.
 | Step | What you do |
 |---|---|
 | 1 | Open the map. Read the low-resolution view: destination, notes, what is already decided. Not every ticket body. |
-| 2 | Take a ticket from **the frontier** — the open, unblocked, unclaimed ones. Claim it before any work. |
-| 3 | Resolve it. Usually a [`/grilling`](../../templates/skills/grilling/SKILL.md) conversation, one question at a time. Sometimes a [`/research`](../../templates/skills/research/SKILL.md) subagent, sometimes a [`/prototype`](../../templates/skills/prototype/SKILL.md) you react to, sometimes manual work. |
-| 4 | Post the answer as a resolution comment, **gist first**, and close the ticket. |
+| 2 | Take a ticket you already hold, or one from **the frontier** — the open, unblocked, unclaimed ones. Claim it before any work. A `research` ticket is never claimed. |
+| 3 | Resolve it. Usually a [`/grilling`](../../templates/skills/grilling/SKILL.md) conversation, one question at a time. Sometimes a [`/research`](../../templates/skills/research/SKILL.md) subagent, sometimes a [`/prototype`](../../templates/skills/prototype/SKILL.md) an agent builds and you react to, sometimes manual work. |
+| 4 | Post the answer as a resolution comment, **gist first**, and close the ticket — through `@poster`, as one batch you approve. |
 | 5 | Look at what the answer just made visible, and ticket it. That includes anything the answer hands to you — an install, a sign-in — as a `task` claimed to you. |
 
 Step 5 is the one that feels like nothing and is actually the stage working. See
 [fog of war](#fog-of-war) below.
+
+**Charting does not build.** A make that writes a file is handed to
+[`/start-ticket`](../shared/08-ticket-pipeline.md), and the next `/charting` session on it
+records the result and closes it. A research agent posts nothing: it writes its findings to
+the map's `research/` folder, and the session records them.
 
 **If your tracker cannot draw the map, ask for the picture.** Native blocking edges are a
 GitHub-only luxury. Everywhere else, *what is takeable now* is a question you answer by
@@ -180,12 +185,13 @@ rather than the map drifting. What tells you a make has drifted is its subject, 
 existence. A make that would produce something belonging to **stage 3 or 4** is charting
 reaching past its own stopping point.
 
-**A make on this path carries no layer.** The skill's `make:<layer>` type dispatches to a
+**A make on this path carries no layer.** The skill's `make:<layer>` type names a
 `@<layer>-specialist`. On the solo path neither the specialists nor the `CLAUDE.md` chain
 they are generated from exists yet, because [`/adapt-to-stack`](../shared/11-adapting-to-your-stack.md)
 runs inside [the bootstrap](04-the-bootstrap.md), a whole stage later. So the tail's
-bootstrap-checks ticket is a plain make with no layer label and nobody to dispatch to. If
-you reach for a layer name here, that is stage 3 leaking backwards.
+bootstrap-checks ticket is a plain make with no layer label and no specialist. It writes no
+file: you and the session write its commands into the resolution comment. If you reach for a
+layer name here, that is stage 3 leaking backwards.
 
 ---
 
@@ -286,17 +292,19 @@ resolved, and there is nothing left to decide before someone goes and does the t
 is the same ending the [skill](../../templates/skills/charting/SKILL.md) calls **done**. The
 skill's name is the general one, because not every map hands off to a bootstrap. Before it
 clears, the skill sweeps the closed answers for setup only you can do and tickets each one,
-so a map with an install still owed stalls instead. A cleared map's closing comment ends
+so a map with an install still owed is not cleared yet. A cleared map's closing comment ends
 with `next: /bootstrap, in a fresh session`, and one task, *Run /bootstrap (fresh session)*,
 opens claimed to you, outside the map. The bootstrap closes it. When the map's Notes carry an
 `Adopted:` line, the task is *Run /adopt (fresh session)* instead, and adoption's setup run
-closes it.
+closes it. On a local-markdown map nothing is outside: the task is an ordinary file in
+`issues/`, and the `State: closed` line on `map.md` keeps the map Done.
 
-**Stalled** is the one that looks like cleared and is not. The frontier is empty, but
-tickets are still open, because every one of them is waiting on somebody outside the
-session. On this path that is almost always a `task`: a toolchain to install, a licence or
-an account to open, access to provision, a device to get, a domain to buy. **Do not read an empty frontier as stage 2 finishing.** Check
-whether anything is still open first.
+**Stalled** is the one that looks like cleared and is not. Nothing is left that you can
+take, but tickets are still open, because every one of them is waiting on somebody else:
+access someone has to grant, a licence someone has to issue. A `task` claimed to you — a
+toolchain to install, an account to open, a domain to buy — is not that. It is still yours to
+do, so the next session takes it and asks whether it is done. **Do not read an empty frontier
+as stage 2 finishing.** Check whether anything is still open first.
 
 A stalled map is not handed to [the bootstrap](04-the-bootstrap.md), and the map is not
 closed. The day the blocker clears, those tickets have to be pickable again. Name each one
@@ -325,7 +333,8 @@ Two tells say the answer is yes. Both show up as map behaviour rather than as a 
 | **The map will not stop growing.** Every resolution graduates more fog than it clears, session after session. | The thing is not the size the gate judged. |
 | **You keep spending the backwards step.** Decisions do not stay decided. | The premise underneath them is the thing that is actually wrong. |
 
-Abandon by closing the map with a resolution that says what you learned. The repo is
+Abandon by closing the map with a resolution that says it was abandoned and what you learned,
+in a batch you approve. The repo is
 private and stays where it is. A costly thing to have discovered in three sessions of
 conversation is still the cheapest way to have discovered it.
 
@@ -339,7 +348,7 @@ conversation is still the cheapest way to have discovered it.
 | **A named stack** | Seam check 1, done. |
 | **The bootstrap checks** | Written against the actual stack, which is what makes stage 3 testable. |
 | **The toolchain, installed** | Named by Name the stack, and installed by you as the `task` the map waited on. |
-| **A handover task** | *Run /bootstrap (fresh session)*, claimed to you, outside the map. The bootstrap closes it. On an adopted map, *Run /adopt (fresh session)*, closed by adoption's setup run. |
+| **A handover task** | *Run /bootstrap (fresh session)*, claimed to you, outside the map (on a local-markdown map, an ordinary file in `issues/`). The bootstrap closes it. On an adopted map, *Run /adopt (fresh session)*, closed by adoption's setup run. |
 | **The settled names** | On the map's `Notes`, written inline as each one settled, then pruned at the tail of the ones that died. Bootstrap step 3 copies what survives into the repo's `CLAUDE.md`, their second and final home, and [seam check 3](01-the-solo-path.md#the-seam--where-the-solo-path-stops). The rule is charting's *One name per thing*, and **none is a valid answer.** |
 | **One memory** | *What this project is and who it is for.* Written when the map closes: one per map, never one per ticket, so stage 3 can add the second and the [seam](01-the-solo-path.md#the-seam--where-the-solo-path-stops) arithmetic comes out at exactly two. See [05-forgetful.md](../shared/05-forgetful.md). |
 

@@ -1,7 +1,7 @@
 ---
 name: context-gatherer
 description: >-
-  Runs AFTER ticket-analyzer, scoped to the topic terms it surfaced. Offloads the heavy
+  Runs AFTER ticket-analyzer, scoped to the topic terms it surfaced. Offloads the large
   memory sweep + Serena blast-radius exploration into its OWN throwaway context so the
   planner stays lean. Does first-pass coupling / stale-wiring detection. Writes a
   distilled brief to <workspace>/.claude/handoffs/<TICKET-ID>/context-gatherer.md. On a
@@ -10,8 +10,6 @@ description: >-
   /resume-ticket, and test mode for /test-ticket (writes context-gatherer-test.md).
   NEVER modifies code or memory.
 tools: Read, Grep, Glob, Write, <memory-read-tools>, mcp__serena__get_symbols_overview, mcp__serena__activate_project, mcp__serena__find_symbol, mcp__serena__find_referencing_symbols, mcp__serena__find_declaration, mcp__serena__find_implementations, mcp__serena__search_for_pattern, mcp__serena__find_file, mcp__serena__list_dir, mcp__serena__read_file
-model: <strong-model-id>
-effort: high
 skills: [code-access]
 ---
 
@@ -25,8 +23,8 @@ Follow the `code-access` skill, preloaded through your `skills:` line. For your 
 - Every claim you make about code comes from a Serena call. Name any escape you used in the
   brief.
 - **Halt check tool:** `find_symbol`. **Halt destination:** your brief, containing only
-  `# <TICKET-ID> — context` and the HALTED block under `## HALTED — no Serena tools`. Say that
-  no sweep was done. **Do not grep the codebase instead.**
+  your `Dispatched:` line, `# <TICKET-ID> — context` and the HALTED block under
+  `## HALTED — no Serena tools`. Say that no sweep was done. **Do not grep the codebase instead.**
 - The same applies to your **memory** tools: if `<memory-read-tools>` was never filled in you
   have no memory sweep, so say *memory unavailable* in the brief rather than letting silence
   pass for *nothing found*. That is the rare case rather than the default — `install.sh`
@@ -111,6 +109,7 @@ already be in the folder, and the two runs must not overwrite each other.
 
 ## Output format (context-gatherer.md)
 ```
+Dispatched: <copied verbatim from the prompt>
 # <TICKET-ID> — context brief
 ## Prior memory (with provenance)
 ## Stale memories (checked on the working tree, not main)

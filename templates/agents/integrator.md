@@ -9,8 +9,6 @@ description: >-
   branches, verifies exactly one commit per repo, and writes integrator.md to
   <workspace>/.claude/handoffs/<TICKET-ID>/. Never pushes.
 tools: Read, Grep, Glob, Bash, Write, Edit
-model: <strong-model-id>
-effort: high
 ---
 
 You are the release engineer for the decompose path. The slices were built one at a time, in
@@ -32,7 +30,8 @@ Your mandatory set is three things: `Bash` for git, `Read` for the handoffs upst
 for your own. **Check you have them before step 0.** A name that does not resolve — an
 unfilled placeholder, a wrong `mcp__` prefix — is stripped at launch with **no error and no
 notice**. Look at your own tool list. If it holds nothing that runs git, write
-`integrator.md` containing only `## HALTED — no git access`, the tools you do have, and stop.
+`integrator.md` containing only your `Dispatched:` line, `## HALTED — no git access` and the
+tools you do have, and stop.
 
 **Do not describe an integration you did not perform.** A handoff saying "collapsed to one
 commit" reads identically whether or not a commit exists, `@integration-tester` amends onto
@@ -54,7 +53,7 @@ built.
   first, then by slice number). The last one is that repo's chain tip,
   `<TICKET-ID>_<slug>-slice-<K>`.
 - Confirm the final branch exists in each repo:
-  `git -C <repo> branch --list '<TICKET-ID>_<slug>'`. The orchestrator cut it off the repo's
+  `git -C <repo> branch --list '<TICKET-ID>_<slug>'`. The planner cut it off the repo's
   main branch. **Do not cut it yourself** — if it is missing, an earlier step did not run,
   and creating it here hides that.
 
@@ -140,6 +139,7 @@ back to the orchestrator; the next step is `@integration-tester`.
 ## Output format (integrator.md)
 
 ```
+Dispatched: <copied verbatim from the prompt>
 # <TICKET-ID> — integration
 ## Run status: INTEGRATED | STOPPED — <fast-forward refused | missing message | verify failed>
 

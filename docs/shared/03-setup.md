@@ -26,8 +26,15 @@ after step 4. Steps 5–8 are additive.
 > | `./install.sh list` | what is installed, outdated, edited, missing, orphaned or available |
 > | `./install.sh remove` | take back what it installed |
 >
-> **None of them ever overwrites or deletes a file you have edited.** An edited file is
-> reported and skipped, a `settings.json` value of yours that differs is left alone and
+> **None of them deletes a file you have edited, and only `update` replaces one.** `update`
+> refreshes a file you changed and keeps your copy beside it as `<file>.bak` — or
+> `.bak.1`, `.bak.2` and so on when an older backup is already there, so no backup is ever
+> lost. An edited skill is a folder, so its copy goes to `.playbook-backups/<name>.bak`
+> instead: a second folder in `skills/` would load as a second skill. The files you are
+> meant to fill in yourself — your `CLAUDE.md`, `repo-allowlist`, `tracker.md`, the views
+> and the review-guidelines and memory-schema stubs — are never replaced, because an
+> emptied `repo-allowlist` would block every push. `install` reports an edited file and
+> skips it, a `settings.json` value of yours that differs is left alone and
 > reported, and `remove` deletes only what still matches the hash it recorded or a
 > version the playbook shipped. A file it adopted is never deleted at all.
 >
@@ -83,8 +90,9 @@ after step 4. Steps 5–8 are additive.
 ## Step 1 — Install Claude Code and confirm it runs
 
 Install the CLI (or desktop/IDE), authenticate, and run it once in a scratch folder to
-confirm it starts. Pick your model and effort level in `~/.claude/settings.json` (see
+confirm it starts. Pick your effort level in `~/.claude/settings.json` (see
 [`../../templates/mcp/settings.json.snippet`](../../templates/mcp/settings.json.snippet)).
+That is the session's own setting; the flows' dispatches set their own model and effort.
 
 **Every snippet under `templates/mcp/` is valid JSON with no comments in it.** Paste the
 body straight in. What each key and entry means lives in
@@ -295,8 +303,10 @@ in their own frontmatter. Copy it with the hooks; leave it out of `settings.json
 
 **Also create `~/.claude/repo-allowlist`, empty.** Copy the comments out of
 `templates/hooks/repo-allowlist.sample` and add nothing. Two of the hooks above read it.
-With no entries every repo answers **no** to both its questions, which is the safe default.
-You add a line the first time a project asks you for one. The bootstrap's step 1 asks.
+With no entries every repo answers **no** to every question the file holds, which is the safe
+default. A repo gets its line the first time a project needs one: the bootstrap's step 1 and
+`/adopt` ask the questions, show you the exact line, and write it only after your yes. For a
+repo neither of them runs on, you add the line yourself.
 
 **Verify each hook fires, live, before you trust it.** In a scratch repo, feed each
 blocking hook a command it must refuse and confirm Claude Code *blocks* it — a `git push`,
@@ -328,7 +338,7 @@ anyway. One in `model:` fails on first dispatch. One in `name:` registers the ag
 the literal placeholder and then refuses to dispatch it. One line catches all three:
 
 ```bash
-grep -rnE '^(name|model|tools):.*<[a-z][a-z-]*>' ~/.claude/agents/ ~/.claude/skills/ <repo>/.claude/
+grep -rnE '^(name|model|tools):.*<[a-z][a-z-]*>' --include='*.md' ~/.claude/agents/ ~/.claude/skills/ <repo>/.claude/
 ```
 
 Expect no output. `<TICKET-ID>` and `<workspace>` inside a `description:` or a body are
@@ -344,26 +354,12 @@ either. This is the same command as check 10 in
 [`templates/README.md`](../../templates/README.md), and the two copies are meant to stay
 identical: fix one and you have left the other pointing the wrong way.
 
-**Then prove the model ids landed too**, because the grep above cannot see them. It reads
-three frontmatter keys, and the model ids are named in the *body* of `/start-ticket`,
-`/fix-ticket` and `/build-chart-ticket` — prose, in a directory it does not look at. A
-dispatch that reads an unfilled one cannot tell which tier to use and will guess, so the
-cheap tier and the strong tier stop meaning anything:
-
-```bash
-grep -rnE --include='*.md' '<(fast|strong)-model-id>' \
-  ~/.claude/commands/ ~/.claude/agents/ ~/.claude/skills/
-```
-
-Expect no output. Exactly these two tokens and nothing wider: a healthy install
-legitimately carries dozens of `<repo>`, `<workspace>` and `<n>` in prose, and all of
-those are meant to stay. Scoped to the three directories the **installer** fills, and no
-wider — a narrower fence than the grep above, which adds `<repo>/.claude/` because
-`/adapt-to-stack` fills the specialists there. These two tokens have no second filler: the
-installer writes them or nothing does. The rule under both fences is the same one — look
-only where something actually fills, so either token quoted in a hand-written note under
-`~/.claude/projects/` is not a defect anything here could fix, and a check that goes red
-when nothing is wrong teaches you to ignore it. `install.sh` runs this as verify check `1c`.
+**The installer asks for no model id.** Every dispatch sets its model and effort from the
+tier ladder, as a family alias, so there is nothing to record. An older install did ask, and
+wrote a `modelSettings` entry into `~/.claude/settings.json`; that entry is left in place —
+remove it yourself if you no longer want it. Verify check `1c` still looks for a leftover
+`<fast-model-id>` or `<strong-model-id>` in an installed file, which only a stale install can
+have; its remedy is `./install.sh update`.
 
 **Fill the memory placeholders in — do not delete them.** A memory server is required
 ([02-prerequisites.md](02-prerequisites.md)) and `install.sh` refuses to run without one, so
@@ -373,8 +369,8 @@ above). Running **something else**, fill them with your own server's tool names 
 Claude Code lists them. Deleting them leaves the agents running, looking right, and
 remembering nothing.
 
-The two tracker placeholders are the ones still legitimately deleted, and neither is a
-question the installer asks — both follow from the adapter you picked.
+The tracker placeholders are the ones still legitimately deleted, and none is a
+question the installer asks — they follow from the adapter you picked.
 `<tracker-read-tools>` is MCP tool names, so it is deleted wherever there is no MCP server:
 the GitHub adapter is `gh`, and local markdown is files on your own disk.
 `<tracker-shell-tools>` is the other half of the same question and goes the other way — it
@@ -383,6 +379,8 @@ need no shell to reach a ticket. It exists because
 `ticket-analyzer` is the one agent whose whole job is reading the tracker and which grants
 no shell of its own, and it is the first agent `/start-ticket` runs. Full table:
 [`../../templates/agents/README.md`](../../templates/agents/README.md#an-unfilled-placeholder-is-not-an-error).
+
+`<tracker-write-tools>` is what `@poster` posts with. It is filled with `Edit` on local-markdown and deleted on every other route: on a CLI route `<tracker-shell-tools>` carries the writes, and on an MCP route `@poster` hands the approved text back for you to post.
 
 > **The grep above is only half the check.** It finds blanks that are *still there*, and a
 > deleted token is not a remaining token — which is exactly how an install with no memory
@@ -403,9 +401,18 @@ no shell of its own, and it is the first agent `/start-ticket` runs. Full table:
 
 **The three `*-massive` commands are team-only, come later, and only together.**
 `/start-massive`, `/resume-massive` and `/build-chart-ticket` are one flow for tickets too
-foggy to plan ([../team/03-massive-tickets.md](../team/03-massive-tickets.md)). They also need
-the `charting` skill, `@map-reviewer` and the layer specialists in place. Installing one of
-the three on its own does nothing.
+foggy to plan ([../team/03-massive-tickets.md](../team/03-massive-tickets.md)). Installing one
+of the three on its own does nothing. They also need:
+
+- a tracker adapter (step 5);
+- these skills: `charting`, `grilling`, `research`, `prototype`, `orchestrator-mode`,
+  `dispatch-weight`, `check-code`, `code-access`, `commit-conventions`, `context-checkpoint`,
+  `next-steps`, `tdd`, and `memory-schema` and `memory-lint` for the memory writer;
+- these agents: `@context-gatherer`, `@planner`, `@serena-lookup`, `@repo-reviewer`,
+  `@release-reviewer`, `@map-reviewer`, `@git-operator`, `@poster` and `@memory-writer`.
+
+`/build-chart-ticket` uses the layer specialists `/adapt-to-stack` generates, and falls back
+where a layer has none.
 
 **Solo, skip all three and install the `charting` skill on its own.** It is what stage 2 of
 the solo path runs ([../solo/03-charting.md](../solo/03-charting.md)). It is also how you

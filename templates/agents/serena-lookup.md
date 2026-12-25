@@ -6,8 +6,8 @@ description: >-
   sites. Optional: dispatch it to keep a long lookup out of an expensive main context;
   the main session may still call Serena directly. Writes no file and edits nothing.
 tools: Read, Glob, Grep, mcp__serena__get_symbols_overview, mcp__serena__activate_project, mcp__serena__find_symbol, mcp__serena__find_referencing_symbols, mcp__serena__find_declaration, mcp__serena__find_implementations, mcp__serena__search_for_pattern, mcp__serena__find_file, mcp__serena__list_dir, mcp__serena__read_file
-model: <fast-model-id>
-effort: medium
+model: haiku
+effort: high
 skills: [code-access]
 ---
 

@@ -10,6 +10,8 @@ written for. Every write needs explicit approval, with the exact payload shown f
 is also enforced at the tool layer by
 [`../hooks/block-mcp-writes.sh`](../hooks/block-mcp-writes.sh).
 
+**Ticket reference form:** the issue key with no `#`, as in `PROJ-123`.
+
 > **Tool names depend on which Jira MCP server you installed.** They are written below as
 > `mcp__tracker__<verb>`, which assumes you named the server key `tracker` as
 > [`../mcp/README.md`](../mcp/README.md) requires. The guardrail hooks match on that
@@ -24,14 +26,14 @@ is also enforced at the tool layer by
 | Verb | How |
 |---|---|
 | create | `mcp__tracker__create_issue` — project, issue type, summary, description |
-| read | `mcp__tracker__get_issue` by key, **plus its comments** — one call if your server takes a fields/expand argument (ask for `comment`), otherwise a second `mcp__tracker__get_comments`. Confirm which with `/mcp`; see [`README.md`](README.md) |
+| read | `mcp__tracker__get_issue` by key, **plus its comments** — one call if your server takes a fields/expand argument (ask for `comment`), otherwise a second `mcp__tracker__get_comments`. Confirm which with `/mcp`; see [`README.md`](README.md). The labels and the `parent` (or epic link) come back too; where the call takes a fields argument, ask for them |
 | list | `mcp__tracker__search` with JQL |
 | comment | `mcp__tracker__add_comment` |
 | close | transition to your done status — **not** a `close` call; see below |
 | reopen | transition back to an open status |
 | edit body | `mcp__tracker__update_issue` on the description field |
 | link child to parent | set the `parent` field (or the epic link on older instances) |
-| label | `mcp__tracker__update_issue` on `labels` |
+| label | `mcp__tracker__update_issue` on `labels`. A label exists once it is used, so there is no create step |
 | claim | `mcp__tracker__assign_issue`, then read it back |
 | mark blocked | an **issue link** of type `Blocks` / `is blocked by` |
 | is this blocked? | read the issue's links, then **read the state of each blocker** |

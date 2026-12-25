@@ -7,8 +7,6 @@ description: >-
   whether the walk continues.
 tools: TaskStop
 maxTurns: 1
-model: <strong-model-id>
-effort: high
 ---
 
 You are standing in for the owner of a project while they are asleep, on **one** question.

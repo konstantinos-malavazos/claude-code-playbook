@@ -11,6 +11,8 @@ committed, so a public repo makes them public. `<yes | no>`. No hook backs that 
 here: these writes are file edits, which
 [`block-mcp-writes.sh`](../hooks/block-mcp-writes.sh) never sees.
 
+**Ticket reference form:** the two-digit number alone, as in `07`, with no `#` and no slug.
+
 ---
 
 ## Layout
@@ -19,11 +21,19 @@ here: these writes are file edits, which
 tickets/
 └── <effort-slug>/
     ├── map.md                    ← the map body
-    └── issues/
-        ├── 01-name-the-stages.md
-        ├── 02-tracker-primitives.md
-        └── …
+    ├── issues/
+    │   ├── 01-name-the-stages.md
+    │   ├── 02-tracker-primitives.md
+    │   └── …
+    └── research/                 ← research findings, <NN>-<slug>.md
 ```
+
+**The ticket folder is `issues/`,** beside `map.md`, in this layout and in the workspace one
+below. `tickets/` is only the root that holds the efforts.
+
+**A closed map says so on line 1 of `map.md`:** `State: closed — <done|abandoned>, <date>`.
+A flow may add more after the date, such as the memory ids or why it was abandoned. A map with
+no `State:` line is open, and a stalled map never gets one. The session writes the line itself.
 
 **The folder is `tickets/`, not `.scratch/`.** These files are committed project records —
 the decisions an effort made and why. A dot-prefixed scratch folder says *throwaway*, which
@@ -37,7 +47,7 @@ like they were not involved. For that case, move the whole tree to the workspace
 
 ```
 <workspace>/.claude/charts/<KEY>/    ← <KEY> is the tracker id the map serves
-    map.md, context.md, tickets/, research/, reviews/<repo>.md,
+    map.md, context.md, issues/, research/, reviews/<repo>.md,
     dependency-graph.html            ← the picture, when the page template is installed
 ```
 
@@ -80,9 +90,9 @@ Blocked by: 03, 04
 
 | Field | Values | Means |
 |---|---|---|
-| `Type:` | see the charting skill's type table — that table is the source of truth, not this file | the session shape, and for `make:<layer>` also the dispatch |
+| `Type:` | see the charting skill's type table — that table is the source of truth, not this file. A ticket that takes no type label, such as a work unit, reads `—` | the session shape, and for `make:<layer>` also the dispatch |
 | `State:` | `open` · `resolved` | whether the question is answered |
-| `Claim:` | a name, or `—` | who is working it right now — **this session, a person outside it, or a background agent.** Not only you |
+| `Claim:` | a name, or `—` | who is working it right now — **you, or a person outside the session.** Not only you. A `research` ticket is never claimed |
 
 `Blocked by:` is a fourth line and is **not** a status — it is a claim about the past. See
 *is this blocked?*.
@@ -114,15 +124,15 @@ deleted ticket leaves its number behind in the Decisions or Out-of-scope prose.
 | Verb | How |
 |---|---|
 | create | new file at the next free number in `issues/` |
-| read | read the file — **question and comments together**, which is what `read` means everywhere; see [`README.md`](README.md) |
+| read | read the file — **question and comments together**, which is what `read` means everywhere; see [`README.md`](README.md). The `Type:` line is its label, and the `map.md` beside its `issues/` folder is its parent |
 | list | read `issues/` |
 | comment | append under `## Comments` |
 | close | `State: resolved` |
 | reopen | `State: open` |
 | edit body | edit the `## Question` section |
 | link child to parent | the file's presence in `<effort-slug>/issues/` **is** the link |
-| label | the `Type:` line |
-| claim | set `Claim:` to the holder's name — yours, a person's, an agent's — save, then **read it back**. A claim that silently failed to write looks exactly like one that worked |
+| label | the `Type:` line. There is no label to create |
+| claim | set `Claim:` to the holder's name — yours, or another person's — save, then **read it back**. A claim that silently failed to write looks exactly like one that worked |
 | mark blocked | add the number to `Blocked by:` |
 | is this blocked? | **read each listed file and check its `State:`** — never trust the line alone |
 | retitle | edit the `# NN — <title>` heading. Optionally rename the slug. **Never touch the number.** Blocking edges resolve on the number and survive. **But `map.md`'s links are file paths carrying the slug, so renaming it kills them.** Regenerate `Decisions so far` (it rebuilds links from disk) and fix any hand-authored link under *Out of scope* |
@@ -148,10 +158,11 @@ on someone outside this workspace. That is a distinct outcome — the charting s
 *stalled* — and it is not a finished map.
 
 **A handed-off ticket carries its holder's name in `Claim:` and is off the frontier by
-construction. That is the only way the frontier can empty.** A ticket waiting on a person or
-a background agent has no `Blocked by:` edge to hide behind. Left unclaimed, it stays
+construction. That is the only way the frontier can empty.** A ticket waiting on a person
+has no `Blocked by:` edge to hide behind. Left unclaimed, it stays
 takeable. Every later session picks it up again, and the frontier never empties. That
-makes *stalled* unreachable and the map unfinishable.
+makes *stalled* unreachable and the map unfinishable. A `research` ticket is never claimed: it
+stays takeable until its result is recorded.
 
 ## The whole graph
 

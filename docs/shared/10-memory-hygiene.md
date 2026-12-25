@@ -20,9 +20,10 @@ conclusions** worth keeping:
 - reusable recipes,
 - settled decisions.
 
-For each candidate: **dedupe against existing memory**, draft it to a review file, and
-present it **one at a time** for explicit approval. Write to memory **only on per-item
-approval**.
+An agent scans the transcripts and drafts each candidate, deduped against existing memory and
+passed through `memory-lint`, to a review file. The session presents them **one at a time**,
+and `@memory-writer` writes one **only on per-item approval**. With no memory server, the flow
+says so and stops before the scan.
 
 The bar is **high**: 0–5 candidates on a normal day, and **zero is a correct outcome**.
 Most of what happens in a day is not durable knowledge. If everything gets nominated, the
@@ -57,19 +58,23 @@ Three patterns from a bulk encoder are still worth reusing in any long batch job
 
 ## `/garden-memory` — periodic staleness report
 
-Run monthly, or when retrieval feels off. It is **read-only**: it lists every memory and
-writes a dated report, one row per finding, each with a proposed action and an empty
-Decision column. It checks:
+Run monthly, or when retrieval feels off. It is **read-only** — an agent does the sweep, and the session only shows the report. The sweep lists the stored memories, says how many it
+checked and whether that was all of them, and writes a dated report, one row per finding,
+each with a proposed action and a Decision column. A finding that no memory entry can fix is
+report only. A repo whose main branch cannot be told is a row too, with the line to add to the
+workspace `CLAUDE.md`; it does not stop the run. It checks:
 
-- every `source_files` path still exists, case-exact, on the repo's main branch, and says
-  why a miss is one: a case mismatch, a rename, or a delete;
+- every `source_files` path still exists, case-exact, on the repo's main branch (a `contract`
+  memory's path may be on another workspace repo's), and says why a miss is one: a case
+  mismatch, a rename, a delete, or a path that was never there;
 - every backticked code symbol in the content still exists on main, with misses confirmed
   through Serena;
 - the stored memory still passes the `memory-lint` rules, which catches vocabulary drift;
 - near-duplicates: the same type, plus a similar title or overlapping `source_files`.
 
 The staleness report is now the health signal. `/garden-memory apply <date>` walks the
-rows one at a time, shows the exact call, and makes it only on your yes. **Never delete.**
+open rows one at a time, shows the exact entry, and `@memory-writer` writes it only on your
+yes. Run it again to pick up what is still open. **Never delete.**
 Usage alone never justifies marking a memory obsolete.
 
 ---

@@ -8,7 +8,7 @@ to be a `//` line lives here, under the entry it explains.
 |---|---|---|
 | [`global.claude.json.snippet`](global.claude.json.snippet) | `~/.claude.json` | every project |
 | [`project.mcp.json.snippet`](project.mcp.json.snippet) | `<workspace>/.mcp.json` | one working copy |
-| [`settings.json.snippet`](settings.json.snippet) | `~/.claude/settings.json` | model, hooks wiring |
+| [`settings.json.snippet`](settings.json.snippet) | `~/.claude/settings.json` | effort level, hooks wiring |
 
 Merge the `mcpServers` entries into your existing file rather than replacing it, and keep
 secrets in environment variables.
@@ -115,9 +115,9 @@ GitHub equivalent is:
 
 ---
 
-## `~/.claude/settings.json` — model, env, hooks
+## `~/.claude/settings.json` — effort, hooks
 
-### `model` and `effortLevel`
+### `effortLevel`
 
 `effortLevel` takes `"low"` | `"medium"` | `"high"` | `"xhigh"`.
 
@@ -125,32 +125,15 @@ GitHub equivalent is:
 settings key reference, and an unrecognised key here is ignored **silently**. A line that
 does nothing looks exactly like one that works. Set your theme with `/config` instead.
 
-### `modelSettings` — written by the installer, not by this snippet
+### `modelSettings` — no longer written by the installer
 
-```json
-"modelSettings": {
-  "<strong-model-id>": { "effortLevel": "medium" },
-  "<fast-model-id>":   { "effortLevel": "high" }
-}
-```
-
-A per-model session effort default. The installer writes it into `~/.claude/settings.json`
-for the two model ids you recorded: the strong one at `medium`, the fast one at `high`. An
-agent's own `effort:` line still overrides it for that agent's run.
-
-- **Keys are full model ids**, such as `claude-opus-5-5`. Only full ids are documented as
-  keys, so a recorded value that is not one (an alias such as `opus`) is skipped, and the
-  installer says so in one line.
-- **Valid values are `low`, `medium`, `high` and `xhigh`.** `max` is not one.
-- **A top-level `effortLevel` is ignored by Opus 5.5 and later** until a level is saved under
-  `modelSettings`.
-- **It is merged, never overwritten.** An entry you already have for that id is kept as
-  yours, and the installer reports the difference as a conflict. `remove` takes out only
-  the entries the installer added.
-- **It needs Claude Code v2.1.251 or later.** Older builds ignore the unknown key silently.
-
-Do not add it to `settings.json.snippet`: the installer does not read that file, and the ids
-there would be unfilled tokens.
+Earlier versions of the installer merged a per-model `modelSettings` effort default into
+`~/.claude/settings.json`, keyed by the two model ids it asked for. It no longer asks for
+model ids and no longer writes that entry: every dispatch now sets its own `model` and
+`effort` from the tier ladder in the `dispatch-weight` skill, so a session default would
+change nothing a flow runs. **An entry an older install wrote is left untouched** — remove it
+yourself if you no longer want it. `remove` still takes out the entries an older install
+recorded as its own.
 
 ### `cleanupPeriodDays`
 

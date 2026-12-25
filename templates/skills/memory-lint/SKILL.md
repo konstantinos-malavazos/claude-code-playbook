@@ -172,7 +172,7 @@ python ~/.claude/skills/memory-lint/garden_check.py <memories.json> --workspace 
 - **Output:** one row per finding, tab-separated, LF only, no header:
   `memory_id <TAB> check <TAB> finding <TAB> proposed_action`. `check` is `a-source-files`,
   `b-code-symbol`, `c-lint`, `d-duplicate` or `setup`. A `b-code-symbol` row's action is
-  `confirm-via-serena`.
+  `confirm-via-serena`, or `re-run the check` where `git grep` itself failed.
 - **Exit:** `0` when the run completes, whatever it found; `2` on a dump, workspace, lint or
   vocab it cannot read (the reason is on stderr).
 - **Read-only:** git reads only. It never writes to git or to memory, and never calls the
