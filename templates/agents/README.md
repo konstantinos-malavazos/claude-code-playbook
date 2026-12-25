@@ -30,7 +30,7 @@ cannot choose. The full set:
 | `disallowedTools` | Denylist. Applied **first**, then `tools` resolves against the remainder | — |
 | `model` | `sonnet` / `opus` / `haiku` / `fable`, a full id, or `inherit`. **Defaults to `inherit`** | omitted by all but three agents; the dispatch row sets both dials; a pin is a minimum |
 | `permissionMode` | `default`, `acceptEdits`, `auto`, `dontAsk`, `bypassPermissions`, `plan` | — |
-| `maxTurns` | Caps agentic turns. The way to make an agent that weighs but cannot act | ✓ `pitch-judge`, `decision-steward` |
+| `maxTurns` | Caps agentic turns. The way to make an agent that weighs but cannot act | ✓ `pitch-judge` |
 | `skills` | Skills preloaded into its context at startup — full content, not just the description | ✓ `code-access` on every Serena agent; `<layer>-write-core` on the two layer specialists |
 | `mcpServers` | Which MCP servers it gets | — |
 | `hooks` | Lifecycle hooks scoped to this agent | — |
@@ -133,8 +133,8 @@ directory name. Same placeholder, opposite consequence:
   only candidate: everything else in the subset reads, fetches, writes to disk, publishes, or
   reaches another session. Run the test again after a release rather than trusting this
   sentence: the previous answer stopped resolving without a single file in this directory
-  changing. `pitch-judge` and `decision-steward` are the worked examples. That is also why
-  their prose says *gathers no evidence* rather than *has no tools*.
+  changing. `pitch-judge` is the worked example. That is also why its prose says
+  *gathers no evidence* rather than *has no tools*.
 - **Pin by family alias, or not at all.** The `model` field accepts an alias, a full id, or
   `inherit`, and **defaults to `inherit`**. These templates leave it off, except
   `ticket-analyzer`, `repo-gatherer` and `serena-lookup`, which pin `haiku`. A pipeline
@@ -363,22 +363,20 @@ carries `mcp__serena__activate_project` for this.
 | `pitch-judge.md` | anonymised case file → an independent build/kill/park verdict (**gathers no evidence**) — for `/pitch` and `/adopt` | ✓ | |
 | `project-surveyor.md` | **`/adopt` only** — a cold survey of a whole existing project → one survey brief: stack, layer chain, commands, how finished, failing seam checks, open issues (read-only; never recommends a verdict) | ✓ | |
 | `map-reviewer.md` | final judge of a charted map, once, at close — Destination reached? criteria met? (comments only) | | ✓ |
-| `decision-steward.md` | one grilling question on an unattended walk → an answer **plus a basis** (**gathers no evidence**) | ✓ | |
 | `git-operator.md` | runs an exact list of git commands it is handed; pushes only where the allowlist and hook allow; never forces, resets or stashes | ✓ | ✓ |
 | `memory-writer.md` | writes approved memory entries word for word through `memory-schema`; with no memory server it skips and says so | ✓ | ✓ |
 | `poster.md` | posts an approved batch of tracker writes word for word; on a shared tracker it refuses a batch with no approval line | ✓ | ✓ |
 
 The **solo** / **team** columns say which entrance needs each template. The ones that claim
 a single column are dead weight without the flow that dispatches them: `pitch-judge` by the
-[`pitch` and `adopt` skills](../skills/README.md), `project-surveyor` by `adopt`, `decision-steward` by
-[`/feeling-lucky`](../commands/feeling-lucky.md), and `map-reviewer` by
+[`pitch` and `adopt` skills](../skills/README.md), `project-surveyor` by `adopt`, and `map-reviewer` by
 [`/resume-massive`](../commands/README.md). That last one is team-only
 ([03-massive-tickets.md](../../docs/team/03-massive-tickets.md)), so a solo builder charting
 an existing repo with `/charting` closes the map without it.
 
-`pitch-judge` and `decision-steward` are the two that read no handoff file and touch no
-code. The floor rule above is written for them. Each file argues its own starvation in its
-own terms; do not widen either `tools` list on the way past.
+`pitch-judge` is the one that reads no handoff file and touches no code. The floor rule
+above is written for it. The file argues its own starvation in its own terms; do not widen
+its `tools` list on the way past.
 
 `test-planner` and `tester` take **no stack facts from their own bodies**. Both read the
 `## Testing seams` section of the repo's `CLAUDE.md` — environment, recipe key, flow source,

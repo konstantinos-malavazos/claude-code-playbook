@@ -1766,6 +1766,11 @@ for u in json.load(open(sys.argv[1]))["selected"]: print(u)' "$WORK/resolved.jso
         UNTRACKED+=("$uid — its file is gone and this clone no longer ships it, so it is no longer tracked")
         ;;
       retire|retire-kept)
+        if [[ "$uid" != hook:* ]]; then
+          rm -f "$dest"
+          REMOVED+=("$uid — retired: this clone no longer ships it and you had not changed it, so its file was removed")
+          continue
+        fi
         backup_file "$SETTINGS"
         pb unwire-hooks "$SETTINGS" "${uid#hook:}" > "$WORK/unwire.json"
         if [[ "$action" == "retire" ]]; then

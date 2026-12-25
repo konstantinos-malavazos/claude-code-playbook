@@ -269,7 +269,7 @@ for the `make:*` types it is also the dispatch:
 | Type | Who drives | Backed by | Use when |
 |---|---|---|---|
 | `research` | agent alone (AFK) | `/research` | the fact lives outside this workspace — vendor docs, a spec, an RFC |
-| `grilling` | human in the loop | `/grilling` | the default for a decision. A judgement only the human can make — see the exception below, which is solo-only and does not change what the type *means* |
+| `grilling` | human in the loop | `/grilling` | the default for a decision. A judgement only the human can make |
 | `prototype` | human in the loop | `/prototype` | "how should it look / behave" — make something cheap and rough to react to |
 | `task` | either | needs none, by design | manual work blocking a decision: an account to open, access to provision, data to move |
 | `make:<layer>` | agent | `@<layer>-specialist` | a piece of the destination, built in one layer of your implementation chain |
@@ -292,12 +292,7 @@ expressed as blocking edges between tickets, never as a hardcoded chain: on a gi
 chain order often is not the order the tickets have to run in.
 
 **HITL types never resolve without the human.** An agent that answers its own grilling
-question has broken the ticket, not finished it. The break is not that an agent *answered*,
-but that a decision got made with **nobody owning it and nothing recording on what basis**.
-
-> **One driver is excepted** — [I'm feeling
-> lucky](../../../docs/solo/08-feeling-lucky.md), and only while it is driving. That doc owns
-> the exception and states what buys it. If it is not driving, this rule is flat.
+question has broken the ticket, not finished it: a decision got made that **nobody owns**.
 
 `task` and the makes both *do* rather than decide, and they are not the same thing. A make
 delivers a piece of the destination. A `task` delivers something outside the codebase — an

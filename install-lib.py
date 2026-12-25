@@ -69,6 +69,10 @@ SKIP_HOOKS = {"test-hooks.sh"}
 # running with no template behind it.
 RETIRED_HOOKS = {"cleanup-handoffs"}
 
+# Other units withdrawn on purpose. An update deletes the installed copy it wrote, never a
+# changed or adopted one. Every other withdrawn unit is only reported, as an orphan.
+RETIRED_UNITS = {"command:feeling-lucky", "command:feeling-very-lucky", "agent:decision-steward"}
+
 # The frontmatter keys the harness resolves. A placeholder left in any of these fails
 # silently or on first dispatch; anywhere else in the file it is prose and stays --
 # with one allow-listed exception, RETIRED_MODEL_TOKENS below.
@@ -1953,6 +1957,21 @@ def _filled_in_by_user(uid, unit):
     return uid in FILLED_IN_UNITS or unit.get("kind") in FILLED_IN_KINDS
 
 
+def _unchanged_since_install(rec, dest):
+    """`dest` still holds the bytes recorded in `rec`, line endings aside. Needs no git
+    history, so it also holds for a filled-in file and in a shallow clone."""
+    recorded = rec.get("hash")
+    try:
+        if hash_path(dest) == recorded:
+            return True
+        with open(dest, "rb") as fh:
+            lf = fh.read().replace(b"\r\n", b"\n")
+    except OSError:
+        return False
+    return recorded in (hashlib.sha256(lf).hexdigest(),
+                        hashlib.sha256(lf.replace(b"\n", b"\r\n")).hexdigest())
+
+
 def plan_install(units, manifest, selected, spec=None, serena=None, replace_edited=False):
     """Decide, per selected unit, what an install run may actually do to it.
 
@@ -1975,8 +1994,10 @@ def plan_install(units, manifest, selected, spec=None, serena=None, replace_edit
       * untrack        — recorded, no longer shipped, and gone from disk. Its record
                          is dropped.
       * retire         — a RETIRED_HOOKS hook, recorded or on disk: unwired, its file
-                         deleted, its record dropped. See _retired_hook_row.
-      * retire-kept    — the same, but the file is the user's and stays.
+                         deleted, its record dropped. See _retired_hook_row. Also a
+                         recorded RETIRED_UNITS unit the user neither changed nor
+                         adopted, on an UPDATE (`replace_edited`): file and record go.
+      * retire-kept    — a retired hook, but the file is the user's and stays.
 
     'replace-edited' keeps an update from freezing a file forever: a file that matches
     no version this clone shipped is never brought up to date otherwise. It is never a
@@ -2024,8 +2045,14 @@ def plan_install(units, manifest, selected, spec=None, serena=None, replace_edit
                 # left, which silently emptied the destination path this row exists
                 # to report. Never emit an empty column into a TSV read this way.
                 gone = not rec.get("dest") or hash_path(rec["dest"]) is None
-                rows.append(("untrack" if gone else "orphan", uid, rec.get("kind", "?"), "-",
-                             rec.get("dest", "")))
+                if gone:
+                    action = "untrack"
+                elif (replace_edited and uid in RETIRED_UNITS and not rec.get("adopted")
+                        and _unchanged_since_install(rec, rec["dest"])):
+                    action = "retire"
+                else:
+                    action = "orphan"
+                rows.append((action, uid, rec.get("kind", "?"), "-", rec.get("dest", "")))
             continue
         dest = unit["dest"]
         current = hash_path(dest)

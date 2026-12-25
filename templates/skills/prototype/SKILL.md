@@ -58,7 +58,7 @@ Build it, run it, show it, and stop. If the human is not around, say the prototy
 and name what to look at, then leave a progress note on the ticket and keep the claim. A
 prototype nobody looked at settles nothing, however good it is.
 
-**There is no unattended exception here, on any path.** The reaction **is** the ticket, and
+**This holds on every path.** The reaction **is** the ticket, and
 there is nothing that can stand in for it.
 
 ## Rules that hold for both branches

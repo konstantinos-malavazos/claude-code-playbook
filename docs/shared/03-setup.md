@@ -429,7 +429,8 @@ These no longer ship:
 
 Serena reads code structure live. Memory keeps only what reading the code would not tell you.
 
-`./install.sh update` deletes nothing. While any of these files is still on disk, it lists
+`./install.sh update` deletes none of these. (It does delete a few other withdrawn files,
+unless you changed or adopted them.) While any of these files is still on disk, it lists
 them and points here. Delete them by hand. After that, the next `update` stops tracking them.
 
 In Git Bash, macOS or Linux:

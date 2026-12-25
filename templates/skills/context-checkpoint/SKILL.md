@@ -83,7 +83,7 @@ measure some other way: a failed check is a missed checkpoint, never a blocked f
    | `/start-massive` | `/start-massive <TICKET-ID>`, or `/resume-massive <TICKET-ID>` once the map and its tickets have posted |
    | `/charting` | `/charting <NN>`, or `/charting` with no ticket mid-way |
    | `/garden-memory apply` | `/garden-memory apply <YYYY-MM-DD>` |
-   | `/feeling-lucky`, `/feeling-very-lucky`, `/bootstrap`, an `/adopt` setup run | the same command again |
+   | `/bootstrap`, an `/adopt` setup run | the same command again |
    | any other run | none: say to open a fresh session and read that file |
 
    Only `/resume-ticket` reads the checkpoint file by itself. After any other command, tell

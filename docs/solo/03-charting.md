@@ -127,13 +127,6 @@ handed to [`/start-ticket`](../shared/08-ticket-pipeline.md) rather than to
 `/build-chart-ticket`. Read that page for the map's long-run behaviour, and ignore its three
 commands. Nothing about fog is team-only.
 
-**Every session, unless you hand the walk to a loop.**
-[08-feeling-lucky.md](08-feeling-lucky.md) drives this stage unattended. It answers
-`grilling` tickets with an agent that must declare a basis for every answer — `grounded`,
-`guessed`, or `yours` — and it stops at the ones you cannot take back. It needs your tickets
-to be files on disk, and it always stops at [the tail](#the-tail). It is a mode over *this*
-stage, not a fifth stage. It changes nothing on this page except who is sitting there.
-
 ---
 
 ## Fog of war
