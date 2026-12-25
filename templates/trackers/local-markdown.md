@@ -90,7 +90,7 @@ Blocked by: 03, 04
 
 | Field | Values | Means |
 |---|---|---|
-| `Type:` | see the charting skill's type table — that table is the source of truth, not this file | the session shape, and for `make:<layer>` also the dispatch |
+| `Type:` | see the charting skill's type table — that table is the source of truth, not this file. A ticket that takes no type label, such as a work unit, reads `—` | the session shape, and for `make:<layer>` also the dispatch |
 | `State:` | `open` · `resolved` | whether the question is answered |
 | `Claim:` | a name, or `—` | who is working it right now — **you, or a person outside the session.** Not only you. A `research` ticket is never claimed |
 

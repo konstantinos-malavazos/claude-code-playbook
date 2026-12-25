@@ -188,7 +188,7 @@ One file, four kinds of entry.
 | **Unjudged** | The inbox. Ideas that have not been through the gate yet. |
 | **Parked** | With its trigger. |
 | **Killed** | With its reason. |
-| **Built** | One line, pointing at the repo. |
+| **Built** | One line, pointing at the repo (on a local-markdown tracker, the folder). |
 
 `/pitch` reads it at the start, so it can tell you when you are re-having an idea you
 already killed. When the verdict lands it drafts the entry, and a light writer puts it in:
@@ -286,7 +286,8 @@ project is, an hour after you told the gate.
 | **Notes** | The premise: what it is, who it is for, which of the three classes it is, and **the smallest version**. That last one then sits in front of you every session. It is the cheapest available brake on charting sprawling into a product nobody asked for. |
 | **First ticket** | **The hard part**, as a `research` ticket. The gate already found it and phrased it sharply, so charting's fog rule makes it a ticket rather than fog. `research` runs unattended, so charting has work in flight from its first session. Too vague to phrase means it goes into *Not yet specified* instead. |
 
-The gate also writes the **built** line into the ideas file, pointing at the new repo.
+The gate also writes the **built** line into the ideas file, pointing at the new repo, or on a
+local-markdown tracker at that folder.
 
 ---
 

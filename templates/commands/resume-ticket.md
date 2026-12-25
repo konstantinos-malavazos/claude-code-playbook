@@ -157,6 +157,10 @@ Dispatched in this flow: the status digest → general-purpose (read-only), code
    a closing line (GitHub today), the merge of the MR/PR carrying it does; elsewhere the
    ticket stays open, and the hand-back tells the user to close it. The batch holds that one
    comment and no `close` item, unless the user explicitly asks for one at the gate.
+   **A chart make** (the re-fetched ticket has the type label `make` or `make:<layer>`) takes
+   `Ref:` on every tracker, so the merge does not close it. Wherever this step or
+   `/start-ticket` steps 7 and 8 say the merge closes the ticket, say instead that `/charting`
+   on this ticket records and closes it. Where that ticket is already closed, ask for no close.
 
 ## Guardrails
 Never redo already-approved work. Tracker read-only, except the closing comment of step 6,

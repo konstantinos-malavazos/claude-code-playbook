@@ -115,8 +115,10 @@ the round the whole branch diff against the QA report, whatever an older verdict
    skill: load it. Its last line is the closing line (`Closes #<id>` on GitHub), not a bare
    `Ref:`. That skill's *Closing line* rules give the full reference for a ticket in another
    repo, and say when `Ref:` stands instead: a tracker with no closing keyword, a repo that is
-   not last on a multi-repo ticket, a chart's `make` ticket (your prompt or `planner.md` says
-   the work comes from a map). To learn whether your repo is last, read the `Repo order:` line
+   not last on a multi-repo ticket, a chart's `make` ticket (your prompt says it is one,
+   `planner.md` holds `chart make: yes`, or the ticket you re-fetched has the type label
+   `make` or `make:<layer>`; a `From map` line alone does not make it one). To learn whether
+   your repo is last, read the `Repo order:` line
    in `fixer-planner.md`'s `## Fix plan` on a QA fix or where there is no `planner.md`, else
    the one in `planner.md`; never work it out from the layers. If you cannot tell which repo is
    last, write `Ref:` and say so above the description.

@@ -385,10 +385,13 @@ verdict with no next line reads as an unfinished conversation.
    written and reviewed as above. It is written once the repo exists, even while a later item
    is still to post. With no repo, write no `built` line: say the verdict is **build**, that
    nothing records it yet and what failed, and draft the batch again once that is fixed.
+   **On a local-markdown tracker** no new repo is owed: the line points at the folder, and
+   it is written once `map.md` is in it. With no `map.md` there, it is the no-repo case above.
 6. **Stop.** Charting is the next session, not the rest of this one.
 
-**Then the `next-steps` block.** The repo and its issue #1 by name and url, plus the ideas
-file's `built` line. The new repo has nothing to commit, because it is created empty on
+**Then the `next-steps` block.** The repo and its issue #1 by name and url (on a local-markdown
+tracker, the folder and its `map.md`, which stands for issue #1 from here on), plus the ideas file's
+`built` line. A new hosted repo has nothing to commit, because it is created empty on
 purpose; but where the ideas file is in a git repo the `built` line is an uncommitted edit
 there, and on a local-markdown tracker the map and ticket files are uncommitted too: name each
 under *Yours now*. Anything the batch did not post goes there as well. For a hosted repo, also
@@ -401,7 +404,8 @@ command until it does.
 ## Stop condition
 
 The gate is done when a verdict is recorded in the ideas file, and on *build*, when the
-repo exists with a seeded issue #1. A batch that did not post in full ends the run with the
+repo exists with a seeded issue #1 (on a local-markdown tracker, when the folder holds the
+seeded `map.md`). A batch that did not post in full ends the run with the
 `next-steps` block naming what is missing.
 
 **It is not done when you have run out of questions.** An hour of conversation that ends

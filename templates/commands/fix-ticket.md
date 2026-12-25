@@ -150,7 +150,11 @@ The `pass:` values of this flow:
      text; on yes, add the line `approved: yes — <who/when>` to the file. `@poster` posts it
      from that file, with `handoffs/$ARGUMENTS/` as its handoff folder. No yes → nothing
      posted. The batch carries no `close` item: the ticket closes through the MR/PR's closing
-     line, or by hand where there is none, never here.
+     line, or by hand where there is none, never here. **A chart make** (the re-fetched ticket
+     has the type label `make` or `make:<layer>`) takes `Ref:` and no closing line. Where that
+     ticket is still open, say here and in step 7 that `/charting` on this ticket records and
+     closes it. Where it is already closed, it needs nothing: here and in step 7, ask for no
+     close.
 
    Then add the line `fix round: done — <date>` to `fixer-planner.md`.
 7. **Say what they do now** — end with the `next-steps` block: each branch and its **new** head

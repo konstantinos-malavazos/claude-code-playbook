@@ -21,7 +21,7 @@ session, until nothing is left to decide.
 
 ## Step 0 — orchestrator mode
 Load the `orchestrator-mode` skill before anything else. It holds for this whole run.
-Inline in this flow: the destination and grilling interviews, the research-list nod, the map and ticket reads, the label check, the frontier and whole-graph fetches, memory reads, the `.gitignore` check, a findings file already in `research/`, the resolution comment, the poster-batch and memory-entry drafts and gates, the read-back of a hand-posted batch, the `State:` stamp on a local `map.md`, the picture file, the checkpoint line.
+Inline in this flow: the destination and grilling interviews, the research-list nod, the map and ticket reads, the label check, the frontier and whole-graph fetches, memory reads, the `.gitignore` check, a findings file already in `research/`, the resolution comment, the poster-batch and memory-entry drafts and gates, the read-back of a hand-posted batch, the check for a batch that stopped part-way, the `State:` stamp on a local `map.md`, the picture file, the checkpoint line.
 Dispatched in this flow: code questions → @serena-lookup, research → the research agents the `research` skill describes, a `prototype`'s build → general-purpose, tracker writes → @poster, memory writes → @memory-writer, the session's own git changes → @git-operator (pipeline agents keep the git their charters give them), a missing `.gitignore` line or the settled names' copy → general-purpose (a light writer), the review of that copy → general-purpose (read-only). A `make` ticket is not dispatched from here: it is handed to its build command. Anything not listed inline is a dispatch.
 A command that loads this skill keeps its own step 0; this one adds nothing to it.
 
@@ -283,8 +283,8 @@ gives you `make:schema`, `make:service`, `make:consumer`, dispatching to
 **No declared chain means no `make:<layer>`, and that row is simply off the table.** A map
 charted before its repo is scaffolded has no `CLAUDE.md` to read a chain from and no
 specialists to dispatch to. `/adapt-to-stack` has not run yet. Do not invent layer names
-to fill the gap. A make ticket on such a map carries no layer, has no specialist, and
-should be rare enough to be worth a sentence in the map's Notes explaining why it is there.
+to fill the gap. A make ticket on such a map carries no layer (its type is plain `make`), has
+no specialist, and should be rare enough to be worth a sentence in the map's Notes explaining why it is there.
 
 **The `make:<layer>` label names the specialist.** Charting dispatches none itself: it hands
 the make to its build command (*Work through the map*, step 3). Cross-layer ordering is
@@ -423,6 +423,13 @@ the answer is stop, but say which situation you are in.
                                          │
                                     map closes ──► bank the conclusion
 ```
+
+**On every entry, before either mode, look for a batch that stopped part-way.** Where a
+`poster.md` under `<workspace>/.claude/handoffs/` lists items for this effort's map or its
+tickets under its last `## Unposted`, check the tracker for each. For those it still does not
+hold, offer to post them: on a yes, draft just those, as for a batch that failed part-way
+(*Every write goes through the poster*), then read the tracker again. On a no, name them and
+carry on. Where the map itself did post, never chart a second one.
 
 ### Chart the map
 
@@ -621,6 +628,9 @@ Three ways a map can stop. Work out which one you are in before you say anything
 **Done.** The frontier is empty *and* no tickets are open — every question resolved,
 ticketed, or ruled out of scope, and nothing left to decide before someone goes and does
 the thing.
+
+Off the solo path, a map that never had a ticket is not Done, because an earlier post may have
+stopped part-way. Say so and stop.
 
 On the solo path, two more checks come first:
 

@@ -29,7 +29,7 @@ repeat them.
 
 | # | Stage | The question it answers | Exit condition | Doc |
 |---|---|---|---|---|
-| 1 | **The kill gate** | Is this worth building at all? | A verdict is recorded — **build**, **kill**, or **park**. On *build*: a **private repo exists** and the map is its issue #1 — on a pitch-born repo; an adopted one finds it by its `:map` label. | [02-the-kill-gate.md](02-the-kill-gate.md) |
+| 1 | **The kill gate** | Is this worth building at all? | A verdict is recorded — **build**, **kill**, or **park**. On *build*: a **private repo exists** and the map is its issue #1 — on a pitch-born repo; an adopted one finds it by its `:map` label. On a local-markdown tracker a folder holding `map.md` is enough. | [02-the-kill-gate.md](02-the-kill-gate.md) |
 | 2 | **Charting** | What are we building, and on what? | Every ticket on the map closed, **the tail resolved last**. Or the map is **abandoned**. | [03-charting.md](03-charting.md) |
 | 3 | **The bootstrap** | Make the repo real. | The stack-specific checks written by the tail pass (items 1–5, 7 and 8 of the seam). | [04-the-bootstrap.md](04-the-bootstrap.md) |
 | 4 | **Cutting** | Cut the first version into units the pipeline can run. | Work units exist in the tracker, ordered, and **you approved them**. | [05-cutting.md](05-cutting.md) |
@@ -76,19 +76,21 @@ leaves a tell in the repo or the tracker. Read these top to bottom and stop at t
 
 | Where you are | The tell |
 |---|---|
-| **Not started, or still in the gate** | No repo. |
-| **Stage 2 — charting** | The repo exists, and **the map issue is open**. |
+| **Not started, or still in the gate** | No repo and no map. A local-markdown build verdict leaves a folder holding `map.md`, not yet a repo. |
+| **Stage 2 — charting** | The repo or that folder exists, and **the map issue is open**. |
+| **Dropped** | The map issue is **closed** as abandoned. There is nothing to run. |
 | **Adopted, setup not done** | The map issue is **closed** as done, not abandoned, its Notes carry an **`Adopted:`** line, there is **no setup commit** and **no *Run /cut-backlog (fresh session)* task**, open or closed — whatever `CLAUDE.md` holds. Run [`/adopt`](09-adoption.md) — it does only the setup half — not `/bootstrap`. |
-| **Stage 3 — the bootstrap** | The map issue is **closed**, and the repo has **no `CLAUDE.md`**. |
+| **Stage 3 — the bootstrap** | The map issue is **closed** as done, and the repo has **no `CLAUDE.md`**. |
 | **Stage 4 — cutting** | `CLAUDE.md` and the layer specialists are on disk, and there are **no work tickets**. |
 | **Past the seam** | Work tickets exist, each carrying **`From map #N`** (`From map <effort-slug>` on a local-markdown tracker). |
 
 **The map issue** is the one labelled `<LABEL-PREFIX>:map`. On a pitch-born repo it is #1. On
 an adopted repo it is the next free number, so you find it by its label, not its number.
 
-**Stage 1 has no row of its own.** That falls out of the first rule below. The repo is the
-gate's output, so *no repo* means you have not started, or you are still in the gate. The
-gate is one sitting, so you will not lose track of being in it.
+**Stage 1 has no row of its own.** That falls out of the first rule below. The repo (on local
+markdown, the folder holding `map.md`) is the gate's output, so *neither* means you have not
+started, or you are still in the gate. The gate is one sitting, so you will not lose track of
+being in it.
 
 > ### Re-derive, never store
 >

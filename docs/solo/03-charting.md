@@ -2,7 +2,7 @@
 
 Charting is **stage 2** of the [solo path](01-the-solo-path.md). You arrive holding a
 *build* verdict, a private repo the [kill gate](02-the-kill-gate.md) created, and a map
-sitting in that repo as issue #1. Almost nothing else is settled yet. An
+sitting in that repo as issue #1 (on a local-markdown tracker, a folder holding `map.md`). Almost nothing else is settled yet. An
 [adopted](09-adoption.md) project arrives by the side door instead: `/adopt` seeded its map,
 some tickets already closed by the code, and the map is whatever number it got.
 
