@@ -1941,12 +1941,12 @@ fi
 
 # ---------------------------------------------------------------- UB1
 # Catches (T19): an update from an OLDER install — the one that asked for two model
-# ids, pinned 17 agents to them and filled them into three command bodies — reading
+# ids, pinned most agents to them and filled them into three command bodies — reading
 # those files as `edited` instead of `outdated`, and a file the user did change being
 # frozen forever instead of replaced with their copy kept beside it.
 #
 # The older install is rebuilt here, in a sandbox git repo, the way S1 builds history:
-# v1 is today's templates with the 17 pins and the command-body tokens put back, and the
+# v1 is today's templates with the pins and the command-body tokens put back, and the
 # older installer's own fill is replayed by hand — both tokens, wherever they stand —
 # before its answers and hashes are recorded in the manifest. CI
 # checks out one commit, so the older revision cannot be read from this repo's history.
@@ -1955,7 +1955,7 @@ fi
 # comparing the file against older committed versions as the recorded answers would
 # have filled them (_as_installed). A command body is filled only through the retired
 # tokens, so that is the case that proves RETIRED_MODEL_TOKENS still does its job.
-UB1_STRONG_AGENTS="aligner context-gatherer decision-steward fixer-planner integration-tester integrator map-reviewer pitch-judge planner project-surveyor release-reviewer repo-reviewer test-planner tester"
+UB1_STRONG_AGENTS="aligner context-gatherer fixer-planner integration-tester integrator map-reviewer pitch-judge planner project-surveyor release-reviewer repo-reviewer test-planner tester"
 UB1_FAST_AGENTS="ticket-analyzer repo-gatherer serena-lookup"
 UB1_COMMANDS="start-ticket fix-ticket build-chart-ticket"
 if want UB1; then
@@ -1989,14 +1989,14 @@ for c in commands:
     edit(os.path.join(tpl, "commands", c + ".md"),
          lambda d: d + "\nA heavy dispatch runs on `<strong-model-id>`, a light one on `<fast-model-id>`.\n")
 PY
-chk $? "UB1 setup: v1 templates carry the 17 pins and the command-body tokens"
+chk $? "UB1 setup: v1 templates carry the pins and the command-body tokens"
 if git -C "$R" init -q && ub1commit v1; then pass "UB1 setup: committed v1"; else fail "UB1 setup: committed v1"; fi
 keys ub1 "${FULL[@]}"; run_in "$R" install ub1
 yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "UB1 setup: v1 installs (rc=$RC)"
 # The older installer's fill and its manifest record: the two answers, each filled
 # file's hash as filled, and a stale hash on one agent and one command.
-# The preset installs most of the 17, not all: the ones it installs are the population,
-# written to ub1-units.txt, and every later check walks that list.
+# The preset installs most of the pinned agents, not all: the ones it installs are the
+# population, written to ub1-units.txt, and every later check walks that list.
 UB1_UNITS="$LOGS/ub1-units.txt"
 "$PY" - "$CH" "$REPO/install-lib.py" "$UB1_STRONG_AGENTS $UB1_FAST_AGENTS" "$UB1_COMMANDS" "$UB1_UNITS" <<'PY'
 import importlib.util, json, os, sys
@@ -4159,6 +4159,136 @@ retire = [r for r in rows if r[1] == "hook:cleanup-handoffs"]
 assert [r[0] for r in retire] == ["retire"], rows
 PY
 chk $? "RT1 an unrecorded copy equal to a shipped version, CRLF aside, is planned for deletion"
+fi
+
+# ---------------------------------------------------------------- RT2
+# Catches: an update that leaves behind the withdrawn units it wrote itself, or deletes a
+# copy the user changed or had before the installer. A line-ending difference alone is not
+# a change. The three names are written out here on purpose: read from install-lib.py, a
+# typo in its list would pass.
+#
+# rt2_seed MODE — the three files and their manifest records, as an older install left them.
+#   clean  one byte-equal to its record, one recorded LF and CRLF on disk, one the reverse
+#   kept   one changed, one unchanged but adopted, one changed and CRLF as well
+# Each file's bytes and each record are also saved under $SANDBOX/rt2/MODE to compare with.
+rt2_seed() {
+  "$PY" - "$CH/.playbook-install.json" "$1" "$SANDBOX/rt2/$1" <<'PY'
+import hashlib, json, os, sys
+mpath, mode, snap = sys.argv[1:4]
+m = json.load(open(mpath, encoding="utf-8"))
+units = m["units"]
+commands = os.path.dirname(units["command:start-ticket"]["dest"])
+agents = os.path.dirname(units["agent:planner"]["dest"])
+lf = b"---\nname: rt2\n---\n\n# RT2 as installed\n"
+crlf = lf.replace(b"\n", b"\r\n")
+mine = lf + b"RT2 changed by hand\n"
+rows = {
+    "clean": [("command", "feeling-lucky", commands, lf, lf, False),
+              ("command", "feeling-very-lucky", commands, lf, crlf, False),
+              ("agent", "decision-steward", agents, crlf, lf, False)],
+    "kept": [("command", "feeling-lucky", commands, lf, mine, False),
+             ("command", "feeling-very-lucky", commands, lf, lf, True),
+             ("agent", "decision-steward", agents, lf, mine.replace(b"\n", b"\r\n"), False)],
+}[mode]
+os.makedirs(snap)
+records = {}
+for kind, name, folder, recorded, on_disk, adopted in rows:
+    dest = os.path.join(folder, name + ".md")
+    for path in (dest, os.path.join(snap, name + ".md")):
+        with open(path, "wb") as fh:
+            fh.write(on_disk)
+    rec = {"kind": kind, "dest": dest, "hash": hashlib.sha256(recorded).hexdigest(),
+           "source_hash": "0" * 64}
+    if adopted:
+        rec["adopted"] = True
+    units[kind + ":" + name] = records[kind + ":" + name] = rec
+json.dump(records, open(os.path.join(snap, "records.json"), "w", encoding="utf-8"))
+json.dump(m, open(mpath, "w", encoding="utf-8"), indent=2)
+PY
+}
+
+if want RT2; then
+banner "RT2 · update deletes the withdrawn units it wrote, and keeps a changed or adopted one"
+fresh_env rt2; with_servers
+keys rt2 "${FULL[@]}"; run install rt2
+yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "RT2 install exits 0 (rc=$RC)"
+RT2_FILES="commands/feeling-lucky.md commands/feeling-very-lucky.md agents/decision-steward.md"
+RT2_NEW=""
+for f in $RT2_FILES; do [ -e "$CH/$f" ] && RT2_NEW="$RT2_NEW $f"; done
+yn "$([ -z "$RT2_NEW" ] && echo 0 || echo 1)" "RT2 a new install writes none of the three (wrote:${RT2_NEW:- none})"
+
+rt2_seed clean; chk $? "RT2 setup: three withdrawn units, recorded and unchanged but for line endings"
+cp "$CH/settings.json" "$SANDBOX/rt2/settings.before"
+nokeys rt2u; run update rt2u
+yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "RT2 update exits 0 (rc=$RC)"
+yn "$([ ! -e "$CH/commands/feeling-lucky.md" ] && echo 0 || echo 1)" \
+   "RT2 update deleted a copy equal to its recorded hash"
+yn "$([ ! -e "$CH/commands/feeling-very-lucky.md" ] && echo 0 || echo 1)" \
+   "RT2 update deleted a copy recorded LF and CRLF on disk"
+yn "$([ ! -e "$CH/agents/decision-steward.md" ] && echo 0 || echo 1)" \
+   "RT2 update deleted a copy recorded CRLF and LF on disk"
+for u in command:feeling-lucky command:feeling-very-lucky agent:decision-steward; do
+  "$PY" -c 'import json,sys
+sys.exit(sys.argv[2] in json.load(open(sys.argv[1], encoding="utf-8"))["units"])' "$CH/.playbook-install.json" "$u"
+  chk $? "RT2 the manifest no longer records $u"
+  inlog rt2u "$u — retired" "RT2 the summary says $u was retired"
+done
+yn "$(cmp -s "$CH/settings.json" "$SANDBOX/rt2/settings.before" && echo 0 || echo 1)" \
+   "RT2 update leaves settings.json byte-identical"
+
+# A second update has nothing left to do.
+nokeys rt2u2; run update rt2u2
+yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "RT2 second update exits 0 (rc=$RC)"
+yn "$(grep -qE 'feeling-(very-)?lucky|decision-steward' "$LOGS/rt2u2.out" && echo 1 || echo 0)" \
+   "RT2 a second update does not mention them"
+
+# Changed, or there before the installer: the file and its record stay, and it is named.
+rt2_seed kept; chk $? "RT2 setup: one changed, one adopted, one changed and CRLF"
+nokeys rt2k; run update rt2k
+yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "RT2 update over kept copies exits 0 (rc=$RC)"
+yn "$(cmp -s "$CH/commands/feeling-lucky.md" "$SANDBOX/rt2/kept/feeling-lucky.md" && echo 0 || echo 1)" \
+   "RT2 a changed copy is kept byte for byte"
+yn "$(cmp -s "$CH/commands/feeling-very-lucky.md" "$SANDBOX/rt2/kept/feeling-very-lucky.md" && echo 0 || echo 1)" \
+   "RT2 an unchanged but adopted copy is kept byte for byte"
+yn "$(cmp -s "$CH/agents/decision-steward.md" "$SANDBOX/rt2/kept/decision-steward.md" && echo 0 || echo 1)" \
+   "RT2 a changed copy that is CRLF as well is kept byte for byte"
+"$PY" - "$CH/.playbook-install.json" "$SANDBOX/rt2/kept/records.json" <<'PY'
+import json, sys
+units = json.load(open(sys.argv[1], encoding="utf-8"))["units"]
+want = json.load(open(sys.argv[2], encoding="utf-8"))
+assert len(want) == 3, want
+assert {u: units.get(u) for u in want} == want, {u: units.get(u) for u in want}
+PY
+chk $? "RT2 the three kept copies are still recorded, unchanged"
+for f in $RT2_FILES; do
+  inlog rt2k "$f is still installed" "RT2 the summary names the kept $f"
+done
+
+# Only an update deletes, and only these three: the plan itself, asked both ways.
+"$PY" - "$REPO/install-lib.py" "$SANDBOX/rt2" > "$LOGS/rt2-plan.out" 2>&1 <<'PY'
+import hashlib, importlib.util, os, sys
+sys.dont_write_bytecode = True
+spec = importlib.util.spec_from_file_location("install_lib", sys.argv[1])
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+recorded = {}
+for name in ("feeling-lucky", "rt2-withdrawn"):
+    dest = os.path.join(sys.argv[2], name + ".md")
+    with open(dest, "wb") as fh:
+        fh.write(b"as installed\n")
+    recorded["command:" + name] = {"kind": "command", "dest": dest, "source_hash": "0" * 64,
+                                   "hash": hashlib.sha256(b"as installed\n").hexdigest()}
+def plan(replace):
+    rows = mod.plan_install({}, {"units": recorded}, sorted(recorded), replace_edited=replace)
+    return [(r[0], r[1]) for r in rows]
+print(plan(False), plan(True))
+assert plan(False) == [("orphan", "command:feeling-lucky"), ("orphan", "command:rt2-withdrawn")]
+sys.exit(0 if plan(True) == [("retire", "command:feeling-lucky"), ("orphan", "command:rt2-withdrawn")] else 3)
+PY
+RT2_PLAN=$?
+yn "$([ "$RT2_PLAN" = "0" ] || [ "$RT2_PLAN" = "3" ] && echo 0 || echo 1)" \
+   "RT2 an install re-run plans every withdrawn unit as an orphan"
+chk "$RT2_PLAN" "RT2 an update plans a listed unit for deletion and any other as an orphan"
 fi
 
 # ══════════════════════════════════════════════════════════════════════════

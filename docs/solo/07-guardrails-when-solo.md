@@ -100,12 +100,6 @@ agent pushes branches only.
 you open and merge the PR. The review half of this guardrail was already gone solo. But
 *merge* is the step that makes a change the trunk's problem rather than a branch's.
 
-**The one flow that goes further is [I'm feeling lucky](08-feeling-lucky.md)**, which pushes
-to `main` directly. It earns that by where it runs and nowhere else: stage 2 is a private
-stub with no deployment, no consumers and no other contributors. So its `main` is not a
-shared trunk. It is the only branch of a repo nobody else has. **That reasoning expires the
-moment the repo has a consumer**, which is also the moment charting is over.
-
 ### 2. Ask before writing where others can see it — holds as restated
 
 Already decided, already landed, and deliberately not re-argued here. §5 reads *ask before

@@ -60,8 +60,6 @@ tier, which sets its model and effort from one row of the ladder in the
 | `start-massive` | chart a foggy effort into a map of small tickets, then stop | — | ✓ |
 | `resume-massive` | walk that map, one ticket per session; owns the three endings | — | ✓ |
 | `build-chart-ticket` | implement one `make:<layer>` ticket off a map | — | ✓ |
-| `feeling-lucky` | walk a **stage 2** map unattended; stop at a guess you cannot take back | ✓ | — |
-| `feeling-very-lucky` | the same walk; stop only when the map or the budget does | ✓ | — |
 
 `end-of-day` and `garden-memory` are the two flows that exist only for memory, and they do not
 overlap. `end-of-day` nominates what today settled. `garden-memory` keeps what is already
@@ -79,23 +77,6 @@ specialists, and a per-repo closing review. That is scale, and a ticket somebody
 Charting a codebase that already exists needs none of that: solo, you run `/charting` against
 your own repo and hand each make to `/start-ticket`. The skill stays `✓ ✓` in
 [`skills/README.md`](../skills/README.md) for exactly that reason.
-
-The two `feeling-*` templates drive **solo stage 2 charting** unattended. They do **not**
-drive the `*-massive` flow above, and nothing in them grants anything on it. The columns now
-draw that distinction twice, since the two sets sit in opposite ones.
-
-They are solo-only for a reason no flag can change: they dispatch
-[`decision-steward`](../agents/README.md), which stands in for the person whose decision it
-is. That is only defensible when that person is the one who typed the command. For the same
-reason they ask a **max tier at launch**: they cannot ask mid-run, so the launch answer is
-the only tier approval the walk has, and anything above it halts.
-
-**Any adapter drives them, but a shared tracker does not.** A night of unattended comments
-and closes is the largest batch of tracker writes this playbook produces, and guardrail 2
-still asks before writing where others can see. On GitHub they also compute the frontier from
-the [whole-graph GraphQL call](../trackers/github.md) rather than the REST summary. The REST
-summary lags a close and would let a walk call a live map finished. See
-[08-feeling-lucky.md](../../docs/solo/08-feeling-lucky.md).
 
 The **solo** / **team** columns say which entrance needs each template. A `—` means the
 template exists but that entrance must not install it.

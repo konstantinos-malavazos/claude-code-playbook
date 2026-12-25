@@ -224,23 +224,12 @@ tier_eligible() {
 }
 ELIGIBLE="$(tier_eligible)"
 
-# The @-handles those agents are dispatched by — read from their `name:`, so a
-# rename moves the check with them rather than leaving it matching a ghost.
-eligible_handles() {
-  local stem
-  printf '%s\n' "$ELIGIBLE" | sed '/^$/d' | while read -r stem; do
-    printf '@%s\n' "$(fm_field "$AGENTS/$stem.md" name)"
-  done
-}
-
 # weighs         — dispatches a tier-eligible specialist itself
 # delegates      — hands the dispatch to a weighing command; never dispatches one
-# not-a-dispatch — says "specialist" about agents that are not tier-eligible
 command_class() {
   case "$1" in
     start-ticket|fix-ticket|build-chart-ticket) printf 'weighs' ;;
     start-massive|resume-massive)               printf 'delegates' ;;
-    feeling-lucky)                              printf 'not-a-dispatch' ;;
     *)                                          printf 'UNCLASSIFIED' ;;
   esac
 }
@@ -277,22 +266,6 @@ for stem in $(stems "$COMMANDS"); do
         pass "/$stem delegates the dispatch to$named"
       else
         fail "/$stem names a specialist but delegates to no weighing command"
-      fi
-      ;;
-    not-a-dispatch)
-      # Exempt because the specialists it names pin their own tier. If a
-      # tier-eligible handle turns up in it, that reason has expired.
-      hit=""
-      while read -r h; do
-        [ -n "$h" ] || continue
-        grep -qF "$h" "$COMMANDS/$stem.md" && hit="$hit $h"
-      done <<EOF
-$(eligible_handles)
-EOF
-      if [ -z "$hit" ]; then
-        pass "/$stem names no tier-eligible specialist (exemption holds)"
-      else
-        fail "/$stem is marked not-a-dispatch but names$hit"
       fi
       ;;
     *)
@@ -1102,8 +1075,8 @@ names_skill() {
 # a14_needs_grant FILE — does this agent name a skill that only a Skill grant can load?
 a14_needs_grant() { names_skill "$1" "$(fm_skills "$1")"; }
 
-# These agents run tools: TaskStop with maxTurns: 1 as an evidence floor, and Skill reads content, so they must never grant it.
-A14_FLOOR="decision-steward pitch-judge"
+# This agent runs tools: TaskStop with maxTurns: 1 as an evidence floor, and Skill reads content, so it must never grant it.
+A14_FLOOR="pitch-judge"
 
 # A14.0 — probe is not pointed at nothing
 a14_probe_ok=0
@@ -1887,8 +1860,7 @@ A12_SITES="$(a12_bg_sites)"
 # losing one site fails, and gaining one fails too until somebody adds it here —
 # which is the point: a new flow that fires background work is a new place the
 # persona and check-back rules have to be stated.
-A12_EXPECTED_SITES="templates/commands/feeling-lucky.md
-templates/commands/resume-massive.md
+A12_EXPECTED_SITES="templates/commands/resume-massive.md
 templates/commands/start-massive.md
 templates/skills/add-feature/SKILL.md
 templates/skills/adopt/SKILL.md
@@ -2244,7 +2216,7 @@ fi
 terminal_class() {
   case "$1" in
     # every command template ships a flow, and every flow has an ending
-    build-chart-ticket|end-of-day|feeling-lucky|feeling-very-lucky)                 printf 'terminal' ;;
+    build-chart-ticket|end-of-day)                                                  printf 'terminal' ;;
     fix-ticket|garden-memory|resume-massive|resume-ticket|start-massive)            printf 'terminal' ;;
     start-ticket|test-ticket)                                                       printf 'terminal' ;;
     # the skills a human is left standing at the end of
@@ -2323,10 +2295,10 @@ done
 
 # A classification list that had drifted to zero terminals would pass every line
 # above while asserting nothing at all.
-if [ "$n_terminal" = "26" ]; then
-  pass "26 terminal points, which is the inventory this landed against"
+if [ "$n_terminal" = "24" ]; then
+  pass "24 terminal points, which is the inventory this landed against"
 else
-  fail "$n_terminal terminal points, not 26 — the inventory moved; change it here deliberately"
+  fail "$n_terminal terminal points, not 24 — the inventory moved; change it here deliberately"
 fi
 fi
 
@@ -2686,8 +2658,7 @@ fi
 # ---- T8
 # Catches: a sentence that contradicts the ladder — a cheaper-wins tie, a skipped
 # review, a silent repeat loop, or the old automatic escalation. Read joined, so a wrap
-# or a backtick does not hide one (D7). "One re-ask" is scoped to the two walks: in
-# grilling it is a question to the user, not a dispatch repeat (D6).
+# or a backtick does not hide one (D7).
 T8_RE='[Tt]ake the cheaper|the cheaper one|[Ss]kip review|Repeat until ALIGNED|Repeat until green|never below the tier|[Ee]scalate automatically'
 # shellcheck disable=SC2016
 if want T8; then
@@ -2702,12 +2673,6 @@ $(md_files "$TEMPLATES" "$REPO/docs")
 EOF
 chk "$([ -z "$T8_HITS" ] && echo 0 || echo 1)" \
    "T8: no take-the-cheaper, skip review, Repeat until, never below the tier or escalate automatically (found:${T8_HITS:- none})"
-T8_WALK=""
-for c in feeling-lucky feeling-very-lucky; do
-  joined "$COMMANDS/$c.md" 2>/dev/null | grep -qF 'One re-ask' && T8_WALK="$T8_WALK $c"
-done
-chk "$([ -z "$T8_WALK" ] && echo 0 || echo 1)" \
-   "T8: neither walk carries One re-ask — a repeat asks first (found:${T8_WALK:- none})"
 mkdir -p "$T_CTRL" && printf 'Repeat until\n`ALIGNED`, then **skip** review.\n' > "$T_CTRL/t8.md"
 chk "$([ "$(joined "$T_CTRL/t8.md" | grep -oE "$T8_RE" | wc -l | tr -d ' ')" = "2" ] && echo 0 || echo 1)" \
    "T8: control — a wrapped Repeat until ALIGNED and a bold skip review are both found"
@@ -2849,24 +2814,6 @@ for stem in $WEIGHERS integration-tester tester; do
 done
 sentences "$AGENTS/tester.md" 2>/dev/null | grep -F 'hands the run back' | grep -qF 'needs-user: yes'
 chk $? "T16: @tester's hand-back carries needs-user: yes"
-fi
-
-# ---- T17
-# Catches: an unattended walk that dispatches above the tier the user approved at launch,
-# or keeps going on a steward answer too vague to build. Both walks halt on both. The two
-# tables differ in shape by design; only the halting reasons must agree (D10).
-# shellcheck disable=SC2016
-if want T17; then
-banner "T17 · both walks halt on tier and on a vague steward answer; the launch default is heavy"
-for c in feeling-lucky feeling-very-lucky; do
-  f="$COMMANDS/$c.md"
-  tr -d '\r' < "$f" 2>/dev/null | grep -qE '^\|.*\|[[:space:]]*`tier`[[:space:]]*\|[[:space:]]*$'
-  chk $? "T17: /$c's halt table has a tier row"
-  tr -d '\r' < "$f" 2>/dev/null | grep -qE "^\|.*the steward.s answer is too vague.*\|[[:space:]]*\`fog\`[[:space:]]*\|[[:space:]]*\$"
-  chk $? "T17: /$c's fog row covers the steward's answer being too vague"
-done
-grep -qF 'Offer `heavy` as the default' "$COMMANDS/feeling-lucky.md" 2>/dev/null
-chk $? "T17: /feeling-lucky offers heavy as the launch max tier's default"
 fi
 
 # ---- T18
@@ -3099,15 +3046,6 @@ for s in to-spec to-tickets; do
 done
 tr -d '\r*\140' < "$COMMANDS/test-ticket.md" 2>/dev/null | grep -qE '^4\. @tester writes test-report\.md'
 chk $? "O1.s2: /test-ticket step 4 is @tester writing test-report.md"
-
-# Part-3 seams. Catches: an unattended walk that runs past a full context window, or
-# settles grilling questions inline instead of through the steward.
-for c in feeling-lucky feeling-very-lucky; do
-  tr -d '\r' < "$COMMANDS/$c.md" 2>/dev/null | grep -qE '^\|.*\|[[:space:]]*`context`[[:space:]]*\|[[:space:]]*$'
-  chk $? "O1.s3: /$c's halt table has a context row"
-done
-joined "$COMMANDS/feeling-lucky.md" 2>/dev/null | grep -qF 'Settle what you can yourself'
-chk "$([ $? = 1 ] && echo 0 || echo 1)" "O1.s3: /feeling-lucky never says Settle what you can yourself"
 
 # The poster's charter. Catches: a poster that rewrites approved text beyond the one
 # placeholder swap, or improvises past a refusal instead of handing back.

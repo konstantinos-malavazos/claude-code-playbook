@@ -202,7 +202,7 @@ the ladder above gives model and effort.
   standard.
 - integrator, and `/resume-ticket`'s status digest: light.
 - `@git-operator`, `@memory-writer`, `@poster`: light.
-- planner, fixer-planner, map-reviewer, pitch-judge, decision-steward, release-reviewer:
+- planner, fixer-planner, map-reviewer, pitch-judge, release-reviewer:
   heavy (a design call, a root cause or a verdict is depth).
 - `@planner` in SPEC mode: heavy.
 - aligner: standard; heavy on shared-contract drift.

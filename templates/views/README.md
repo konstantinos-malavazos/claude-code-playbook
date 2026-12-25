@@ -108,7 +108,7 @@ and moving one without the other buys nothing. See
 
 **Every ticket close on a map regenerates it too.** The session that closes a ticket rewrites
 the file as the last step of the close — after the fog has graduated and any handoff claim
-is written — and does not open it. `/charting`, `/feeling-lucky` and `/resume-massive` all
+is written — and does not open it. `/charting` and `/resume-massive` both
 do this; `/start-massive` and charting's first pass write the first copy. The
 next session opens a page that already shows the new frontier. Without this, the page you
 open at the start of a session is one close behind, and the frontier it shows is the one

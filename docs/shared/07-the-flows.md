@@ -396,7 +396,7 @@ So the rule stays prose, stated once at its owner,
 background work owns checking on it — at each multiple of its stated expectation** — and
 every dispatch site that fires background work names the duty rather than re-arguing it.
 That includes the `research` dispatches in `/start-massive`, `/resume-massive`,
-`/feeling-lucky`, `/pitch` and the `charting`/`grilling` skills — six sites, one owner.
+`/pitch` and the `charting`/`grilling` skills — five sites, one owner.
 Only the main session runs work in the background: a subagent waits in the foreground,
 splits what will not fit under the tool's maximum, or saves its work to its handoff and
 hands the run back with the exact command for the main session to run — the

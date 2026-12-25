@@ -153,7 +153,6 @@ claude-code-playbook/
 │   │   ├── 05-cutting.md           Stage 4 — /cut-backlog: the first version into work units
 │   │   ├── 06-choosing-the-stack.md  How the stack actually gets chosen (charting's tail)
 │   │   ├── 07-guardrails-when-solo.md  Which guardrails hold when you own everything
-│   │   ├── 08-feeling-lucky.md     Walking a stage 2 map unattended, and what that costs
 │   │   ├── 09-adoption.md          Side door — /adopt: an existing project onto the path
 │   │   └── 10-the-feature-gate.md  Side door — /add-feature: one feature past the seam
 │   └── team/                       ONLY WITH OTHER PEOPLE
@@ -167,9 +166,9 @@ claude-code-playbook/
 │   └── ticket-flow-walkthrough.md  One ticket through /start-ticket
 ├── templates/
 │   ├── claude-md/    global · workspace · per-repo CLAUDE.md skeletons
-│   ├── agents/       ticket-analyzer · context-gatherer · planner · layer-specialist · repo-reviewer · pitch-judge · map-reviewer · decision-steward · project-surveyor · …
+│   ├── agents/       ticket-analyzer · context-gatherer · planner · layer-specialist · repo-reviewer · pitch-judge · map-reviewer · project-surveyor · …
 │   ├── skills/       tdd · engineering-standards · grilling · pitch · charting · bootstrap · cut-backlog · adopt · add-feature · next-steps · orchestrator-mode · check-code · …
-│   ├── commands/     start-ticket · fix-ticket · test-ticket · resume-ticket · end-of-day · garden-memory · start-massive · resume-massive · build-chart-ticket · feeling-lucky · feeling-very-lucky
+│   ├── commands/     start-ticket · fix-ticket · test-ticket · resume-ticket · end-of-day · garden-memory · start-massive · resume-massive · build-chart-ticket
 │   ├── hooks/        block-dangerous-git · block-infra-staging · block-secret-staging · block-mcp-writes · …
 │   ├── mcp/          MCP config snippets (global + project) + settings snippet
 │   ├── serena/       route C: serena-up · serena-down · tool profiles · example repo map
@@ -224,7 +223,7 @@ PLAYBOOK_TEST_DIR="$S/i4" bash tests/test-installer.sh T1 T2 T3 T4 T5 T6 T7
 PLAYBOOK_TEST_DIR="$S/i5" bash tests/test-installer.sh R1 R2 R3 L1 L2 L3 L4
 PLAYBOOK_TEST_DIR="$S/i6" bash tests/test-installer.sh SW1 SW2 ST1 ST2 ST3 ST4 ST5 ST6 LF1 DP1
 PLAYBOOK_TEST_DIR="$S/i7" bash tests/test-installer.sh SW3 SW4 SW5 SW6 SW7 SW8
-PLAYBOOK_TEST_DIR="$S/i8" bash tests/test-installer.sh HL1 HO1 ML1 MJ1 RT1 FX1 FX2 FX3
+PLAYBOOK_TEST_DIR="$S/i8" bash tests/test-installer.sh HL1 HO1 ML1 MJ1 RT1 RT2 FX1 FX2 FX3
 PLAYBOOK_TEST_DIR="$S/i9" bash tests/test-installer.sh RC1 RC2 RC3 RC4 RC5 RC6 RC7 RC8 RC9
 ```
 
@@ -438,7 +437,7 @@ Five things worth knowing before you run it:
 
 | Command | What it does |
 |---|---|
-| `./install.sh update` | after a `git pull` — refresh what you have, ask nothing, name what is new — though it can refuse outright |
+| `./install.sh update` | after a `git pull` — refresh what you have, ask nothing, name what is new — though it can refuse outright. It also deletes your installed copy of certain files the playbook has withdrawn, such as the feeling-lucky flows, only if unchanged since install; an edited or adopted copy stays |
 | `./install.sh list` | what is installed, outdated, edited, missing, orphaned or available. Changes nothing |
 | `./install.sh remove` | take back what it installed |
 
