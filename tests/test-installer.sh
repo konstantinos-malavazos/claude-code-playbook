@@ -5482,6 +5482,32 @@ PYAD
 # ad_state LOG STATE UID NAME - the `list` row for UID says STATE.
 ad_state() { if grep -qE "$2 +$3" "$LOGS/$1.out"; then pass "$4"; else fail "$4"; fi; }
 
+# ad_shown PATH - PATH as a windows python receives it: C:/... under Git Bash, else unchanged.
+ad_shown() { if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else printf '%s' "$1"; fi; }
+
+# ad_ws - the workspace answer the manifest records.
+ad_ws() {
+  "$PY" - "$CH/.playbook-install.json" <<'PYADW'
+import json, sys
+c = json.load(open(sys.argv[1], encoding="utf-8")).get("config") or {}
+v = ((c.get("tracker") or {}).get("values") or {}).get("<workspace>")
+sys.stdout.buffer.write(str(v).encode("utf-8"))
+PYADW
+}
+
+# ad_ws_raw - record that answer as /c/..., the form an earlier version recorded as typed
+# while writing C:/... into tracker.md. Changes nothing for a path with no drive.
+ad_ws_raw() {
+  "$PY" - "$CH/.playbook-install.json" <<'PYADO'
+import json, re, sys
+m = json.load(open(sys.argv[1], encoding="utf-8"))
+v = m["config"]["tracker"]["values"]
+v["<workspace>"] = re.sub(r"^([A-Za-z]):/", lambda d: "/%s/" % d.group(1).lower(), v["<workspace>"])
+with open(sys.argv[1], "w", encoding="utf-8", newline="\n") as fh:
+    json.dump(m, fh, indent=2)
+PYADO
+}
+
 # ad_same A B NAME - two files, or two folders, hold the same bytes.
 ad_same() { diff -r "$1" "$2" >/dev/null 2>&1; chk $? "$3"; }
 
@@ -5516,10 +5542,16 @@ keys ad1 "${AD_KEYS[@]}"; run_in "$R" install ad1
 yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "AD1 the adopting install exits 0 (rc=$RC)"
 ad_same "$AD1V1/end-of-day.md" "$CH/commands/end-of-day.md" "AD1 adoption leaves the command as it was"
 ad_same "$AD1V1/diagnose" "$CH/skills/diagnose" "AD1 adoption leaves the skill folder as it was"
+yn "$(grep -qF -- "$(ad_ws)/.claude/charts/" "$CH/tracker.md" && echo 0 || echo 1)" \
+   "AD1 the manifest records the workspace path as it was written into tracker.md ($(ad_ws))"
 nokeys ad1l; run_in "$R" list ad1l
 ad_state ad1l outdated command:end-of-day "AD1 list says the adopted command is outdated"
 ad_state ad1l outdated skill:diagnose "AD1 list says the adopted skill is outdated"
 ad_state ad1l outdated tracker:local-markdown "AD1 list says the adopted, filled-in-by-the-run tracker is outdated"
+# The same record as an earlier version left it on Windows. The update below runs from it.
+ad_ws_raw; chk $? "AD1 setup: the workspace path recorded as typed"
+nokeys ad1o; run_in "$R" list ad1o
+ad_state ad1o outdated tracker:local-markdown "AD1 a workspace path recorded as /c/... still matches the C:/... in tracker.md"
 nokeys ad1u; run_in "$R" update ad1u
 yn "$([ "$RC" = "0" ] && echo 0 || echo 1)" "AD1 update exits 0 (rc=$RC)"
 yn "$(grep -qF 'AD1-V2-MARKER' "$CH/commands/end-of-day.md" && echo 0 || echo 1)" "AD1 update writes v2 of the command"
@@ -5529,7 +5561,7 @@ ad_same "$AD1V1/diagnose" "$CH/.playbook-backups/diagnose.bak" "AD1 the skill's 
 yn "$([ ! -e "$CH/skills/diagnose.bak" ] && echo 0 || echo 1)" "AD1 no copy of the skill is left in skills/"
 inlog ad1u "command:end-of-day — adopted, and it differed from this version; your copy is kept as" \
   "AD1 the summary says why the command was replaced"
-yn "$(grep -qF 'AD1-V2-MARKER' "$CH/tracker.md" && grep -qF -- "$SANDBOX/ws" "$CH/tracker.md" && echo 0 || echo 1)" \
+yn "$(grep -qF 'AD1-V2-MARKER' "$CH/tracker.md" && grep -qF -- "$(ad_shown "$SANDBOX/ws")" "$CH/tracker.md" && echo 0 || echo 1)" \
    "AD1 update writes v2 of the tracker with the recorded values"
 notinlog ad1u "this run did not write it, so its blanks were not checked" \
   "AD1 the replaced tracker's blanks are checked"

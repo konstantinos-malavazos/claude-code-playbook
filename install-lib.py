@@ -1804,6 +1804,11 @@ def _as_installed(files, unit, config):
             text = _fill_text(text, values, delete)
         if tracker and rel == "":
             for token, value in tracker.items():
+                if os.name == "nt":
+                    # Older records hold /c/... as typed, while msys had tracker_apply
+                    # write C:/... into the file.
+                    value = re.sub(r"^/([A-Za-z])(?=/)",
+                                   lambda m: m.group(1).upper() + ":", value)
                 text = text.replace(token, value)
         out[rel] = text.encode("utf-8")
     if swap:

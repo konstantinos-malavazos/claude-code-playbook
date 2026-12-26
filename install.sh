@@ -2363,6 +2363,9 @@ tracker_stage() {
     _read answer
     [[ -z "$answer" ]] && answer="$prior"
     [[ -z "$answer" ]] && continue
+    # Record the value tracker_apply writes, not the one typed: msys turns /c/... into
+    # C:/... on the way to python. Differing, tracker.md reads as edited by the user.
+    answer=$(py -c 'import os, sys; sys.stdout.buffer.write(os.fsencode(sys.argv[1]))' "$answer")
     tracker_apply "$token" "$answer"
     printf '%s|%s\n' "$token" "$answer" >> "$WORK/tracker-values.txt"
     ok "$token → $answer"
