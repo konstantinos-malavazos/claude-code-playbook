@@ -1444,7 +1444,7 @@ hooks_warning_screen() {
 # them, and does nothing useful — so it is least useful to exactly the people who
 # followed docs/shared/03-setup.md by hand. Offer to adopt them, with consent.
 adopt_screen() {
-  local action uid kind src dest n=0
+  local action uid kind src dest state words n=0 yours=0
   : > "$WORK/foreign.txt"
   while IFS=$'\t' read -r action uid kind src dest; do
     [[ "$action" == "skip-foreign" ]] || continue
@@ -1453,29 +1453,45 @@ adopt_screen() {
   done < "$WORK/plan-preview.tsv"
   [[ "$n" -gt 0 ]] || return 0
 
+  # Judged under this run's answers, from the same sources the install would use.
+  pb adopt-state "$UNITS" "$MANIFEST" "$WORK/foreign.txt" "$PH_SPEC" "$SERENA_PREFIX" "$SERENA_ROUTE" \
+    "$WORK/memory.json" "$WORK/serena-wiring.json" "$WORK/serena-repos.json" \
+    "$TEMPLATES/serena/profiles.json" > "$WORK/adopt-state.tsv" \
+    || die "could not compare the files already here with this version — install-lib.py adopt-state failed (its error is above). Nothing has been installed or changed."
+
   screen "Files already here that this script did not install"
   printf '\n'
   say "These files are already on your disk, and this installer has no record of"
   say "putting them there — so they are almost certainly yours, copied in by hand"
   say "at some point."
   printf '\n'
-  while IFS=$'\t' read -r uid dest; do
-    printf '    %-34s %s\n' "$uid" "$dest"
-  done < "$WORK/foreign.txt"
+  while IFS=$'\t' read -r uid dest state; do
+    case "$state" in
+      same)  words="same as this version" ;;
+      older) words="DIFFERS: an older version" ;;
+      yours) words="yours to fill in: never replaced"; yours=$((yours + 1)) ;;
+      *)     words="DIFFERS: not a version this clone knows" ;;
+    esac
+    printf '    %-34s %-39s  %s\n' "$uid" "$words" "$dest"
+  done < "$WORK/adopt-state.tsv"
   printf '\n'
   say "Unless you say otherwise, the installer leaves them alone for good — which"
   say "also means it can never bring you a newer version of them."
   printf '\n'
   printf '  %sIf you say yes ("adopt" them):%s\n\n' "$BOLD" "$RESET"
   say "  · nothing changes on disk right now. Your files stay exactly as they are."
-  say "  · from now on they count as managed, so a later ./install.sh update WILL"
-  say "    replace them when the playbook's version of that file changes."
+  say "  · the next ./install.sh update replaces each file marked DIFFERS and keeps"
+  say "    the old copy (<file>.bak, or ~/.claude/.playbook-backups/ for a skill"
+  say "    folder). A file marked \"same as this version\" is replaced when the"
+  say "    playbook's version of it changes."
   say "  · ./install.sh remove will still NEVER delete them, whatever they contain,"
   say "    because this installer did not put them there in the first place."
   printf '\n'
   if confirm "Adopt the $n file(s)/dir(s) above?"; then
     cut -f1 "$WORK/foreign.txt" > "$WORK/adopt.txt"
-    ok "$n file(s) will be kept up to date from now on"
+    # A "yours" file is recorded too, but no update ever replaces it.
+    (( n > yours )) && ok "$((n - yours)) file(s) will be kept up to date from now on"
+    (( yours > 0 )) && note "$yours file(s) you fill in yourself: recorded, and never replaced"
     pause "Press Enter to continue"
   else
     rm -f "$WORK/adopt.txt"
@@ -1512,10 +1528,7 @@ for u in json.load(open(sys.argv[1]))["selected"]: print(u)' "$WORK/resolved.jso
   # A tracker this run leaves alone keeps the tracker grants on record. The plan
   # is redone because a changed grant can turn `current` into `upgrade`.
   if tracker_left_alone "$WORK/plan-preview.tsv"; then
-    tracker_grants_as_recorded
-    if (( TRK_TODO_TO > TRK_TODO_FROM )); then
-      TODO=("${TODO[@]:0:TRK_TODO_FROM}" "${TODO[@]:TRK_TODO_TO}")
-    fi
+    tracker_drop_grants
     pb plan-install "$UNITS" "$MANIFEST" "$WORK/closed.txt" "$PH_SPEC" "$SERENA_PREFIX" "$SERENA_ROUTE" "$MODE" > "$WORK/plan-preview.tsv"
   fi
 
@@ -1552,6 +1565,8 @@ TITLES = [
     ("current",      "UNCHANGED — already this version (a blank left in one is still filled in)"),
     ("replace-edited", "REPLACED — you changed these since installing them; each old copy is kept as <file>.bak (then .bak.1, .bak.2 …; an edited skill folder goes to ~/.claude/.playbook-backups/; numbered backups are never pruned)"),
     ("skip-edited",  "LEFT ALONE — you edited these yourself since installing them"),
+    ("replace-adopted", "REPLACED — adopted files that differ from this version; each old copy is kept as <file>.bak (then .bak.1, .bak.2 …; a skill folder goes to ~/.claude/.playbook-backups/; numbered backups are never pruned)"),
+    ("skip-adopted", "LEFT ALONE — adopted files that differ from this version"),
     ("skip-foreign", "LEFT ALONE — already here, and this installer did not put them there"),
     ("orphan",       "LEFT ALONE — installed once, and this clone no longer ships them"),
     ("retire",       "REMOVED — retired hooks: the file and its settings.json entry are deleted"),
@@ -1683,10 +1698,11 @@ for u in json.load(open(sys.argv[1]))["selected"]: print(u)' "$WORK/resolved.jso
   while IFS=$'\t' read -r action uid kind src dest; do
     [[ -z "$action" ]] && continue
     case "$action" in
-      install|upgrade|replace-edited)
+      install|upgrade|replace-edited|replace-adopted)
         mkdir -p "$(dirname "$dest")"
-        if [[ "$action" == "replace-edited" ]]; then
-          # Changed since install and equal to no version this clone shipped. Keep the
+        if [[ "$action" == "replace-edited" || "$action" == "replace-adopted" ]]; then
+          # The bytes are the user's: changed since install and equal to no version this
+          # clone shipped, or adopted and differing from the current one. Keep the
           # user's copy first, and never overwrite unless that copy is safely made. A
           # file keeps it beside itself; a directory unit (a skill) keeps it under
           # $BACKUPS, because a copy left inside skills/ would load as a second skill.
@@ -1700,7 +1716,11 @@ for u in json.load(open(sys.argv[1]))["selected"]: print(u)' "$WORK/resolved.jso
             cp "$dest" "$bak" || bak=""
           fi
           if [[ -z "$bak" ]]; then
-            LEFT_ALONE+=("$uid — you changed it since install, and its copy could not be saved, so it was not replaced")
+            if [[ "$action" == "replace-adopted" ]]; then
+              LEFT_ALONE+=("$uid — adopted, and it differed from this version; its copy could not be saved, so it was not replaced")
+            else
+              LEFT_ALONE+=("$uid — you changed it since install, and its copy could not be saved, so it was not replaced")
+            fi
             printf '%s\n' "$uid" >> "$WORK/not-replaced.txt"
             continue
           fi
@@ -1720,6 +1740,7 @@ for u in json.load(open(sys.argv[1]))["selected"]: print(u)' "$WORK/resolved.jso
           install)        INSTALLED+=("$uid") ;;
           upgrade)        UPGRADED+=("$uid") ;;
           replace-edited) REPLACED+=("$uid — you changed it since install; your copy is kept as ${bak//\\//}") ;;
+          replace-adopted) REPLACED+=("$uid — adopted, and it differed from this version; your copy is kept as ${bak//\\//}") ;;
         esac
         ;;
       current)
@@ -1755,6 +1776,11 @@ for u in json.load(open(sys.argv[1]))["selected"]: print(u)' "$WORK/resolved.jso
             TODO+=("${dest//\\//} was kept, so this update did not refresh it — you changed it after it was installed. See what this clone would have written: diff ${dest//\\//} ${src//\\//} — then either keep yours, or copy the new one over it by hand.")
             ;;
         esac
+        ;;
+      skip-adopted)
+        # One line and no to-do: an adopted CLAUDE.md differs for good, so a to-do
+        # would be raised on every update.
+        LEFT_ALONE+=("$uid — adopted, and it differs from this version, so it was left alone; diff ${dest//\\//} ${src//\\//}")
         ;;
       orphan)
         # Recorded, still on disk, and this clone no longer ships it: renamed or
@@ -1794,12 +1820,21 @@ for u in json.load(open(sys.argv[1]))["selected"]: print(u)' "$WORK/resolved.jso
     esac
   done < "$WORK/plan.tsv"
 
-  # A replace that could not keep the user's copy did not happen. Plan it as left
-  # alone after the fact, so write_manifest does not record the user's edit as ours
-  # (it skips every skip-* row) and the next run still sees it as changed.
-  while IFS= read -r uid; do
-    [[ -n "$uid" ]] && printf 'skip-edited\t%s\n' "$uid" >> "$WORK/plan.tsv"
-  done < "$WORK/not-replaced.txt"
+  # A replace that could not keep the user's copy did not happen. Turn its plan row
+  # into one left alone, so write_manifest does not record the user's edit as ours
+  # (it skips every skip-* row) and the next run still sees it as changed. In place,
+  # not appended: some readers of the plan take the first row for a unit.
+  if [[ -s "$WORK/not-replaced.txt" ]]; then
+    awk -F'\t' -v OFS='\t' 'FILENAME == ARGV[1] { kept[$0] = 1; next }
+                            $2 in kept { $1 = "skip-edited" } { print }' \
+      "$WORK/not-replaced.txt" "$WORK/plan.tsv" > "$WORK/plan-kept.tsv"
+    mv "$WORK/plan-kept.tsv" "$WORK/plan.tsv"
+    # A tracker switch stopped this way decides no grants, as on the confirm stage.
+    # Every placeholder is filled below, after this.
+    if grep -q '^tracker:' "$WORK/not-replaced.txt" && tracker_left_alone "$WORK/plan.tsv"; then
+      tracker_drop_grants
+    fi
+  fi
 
   ok "$(wc -l < "$WORK/written.txt" | tr -d ' ') file(s)/dir(s) written"
 
@@ -1889,6 +1924,9 @@ for c in json.load(open(sys.argv[1]))["conflicts"]:
 # Runs inside install_stage_body, so it covers `install` and `update` both, and
 # write_manifest runs after it — the manifest therefore records the swapped
 # directory and the next run does not mistake this for a user edit.
+#
+# It follows this run's plan: a folder the plan left alone (skip-*), or did not name, holds
+# the user's content or was never offered to us, and is not touched.
 memory_schema_swap() {
   local dir="$CLAUDE_HOME/skills/memory-schema"
   local variant="$dir/forgetful.SKILL.md"
@@ -1903,6 +1941,19 @@ memory_schema_swap() {
     TODO+=("Fill in $dir/SKILL.md with your memory server's real call shape. It ships as a placeholder, and its blanks are in the body where the installer's blank-check cannot see them. $variant is the same skill filled in for Forgetful, as a worked example.")
     return 0
   fi
+
+  # Only over content this installer wrote or found equal to its own version. The last
+  # row wins: a failed backup appends skip-edited after the row it cancels.
+  local action
+  action=$(awk -F'\t' '$2 == "skill:memory-schema" { a = $1 } END { print a }' "$WORK/plan.tsv")
+  case "$action" in
+    install|upgrade|current|replace-edited|replace-adopted) ;;
+    *)
+      note "memory-schema: $dir is yours, so this run left it as it is. The version"
+      note "filled in for Forgetful is beside it, as forgetful.SKILL.md."
+      return 0
+      ;;
+  esac
 
   backup_file "$dir/SKILL.md"
   mv -f "$variant" "$dir/SKILL.md"
@@ -2049,6 +2100,11 @@ for uid in selected:
         if manifest["units"][sib].get("adopted"):
             rec["adopted"] = True
         del manifest["units"][sib]
+    # "wrote" says the hash is of a file this installer wrote or found equal to the
+    # template. Not on the run that adopts it, which records the user's own bytes;
+    # tracker_stage calls this a second time in that run, and adopt.txt holds for both.
+    if rec.get("adopted") and uid not in adopted:
+        rec["wrote"] = True
     manifest["units"][uid] = rec
 
 for uid in untracked:
@@ -2190,6 +2246,15 @@ json.dump(spec, open(sys.argv[1], "w"), indent=2)
 PY
 }
 
+# For a picked tracker that is not set up: keep the recorded grants, and take back the
+# to-dos the picked tracker's own grants raised.
+tracker_drop_grants() {
+  tracker_grants_as_recorded
+  if (( TRK_TODO_TO > TRK_TODO_FROM )); then
+    TODO=("${TODO[@]:0:TRK_TODO_FROM}" "${TODO[@]:TRK_TODO_TO}")
+  fi
+}
+
 # tracker_apply TOKEN VALUE — substitute one token throughout tracker.md.
 tracker_apply() {
   py - "$CLAUDE_HOME/tracker.md" "$1" "$2" <<'PY'
@@ -2268,6 +2333,9 @@ tracker_stage() {
     if [[ "$act" == "skip-foreign" ]]; then
       warn "tracker.md was already there and this installer did not put it there, so it was left alone and $chosen is not set up."
       TODO+=("Set up $chosen: re-run ./install.sh and say yes when it offers to adopt $CLAUDE_HOME/tracker.md, or move that file aside and re-run ./install.sh to pick $chosen again.")
+    elif grep -Fxq "tracker:$chosen" "$WORK/not-replaced.txt" 2>/dev/null; then
+      warn "no copy of tracker.md could be saved, so it was left alone and $chosen is not set up."
+      TODO+=("Finish switching to $chosen: check that $CLAUDE_HOME can be written to and has free space, then re-run ./install.sh to pick $chosen again.")
     else
       warn "tracker.md was changed since it was installed, so it was left alone and $chosen is not set up."
       TODO+=("Finish switching to $chosen: move your edits out of $CLAUDE_HOME/tracker.md, delete it, and re-run ./install.sh to pick $chosen again.")
@@ -2295,6 +2363,9 @@ tracker_stage() {
     _read answer
     [[ -z "$answer" ]] && answer="$prior"
     [[ -z "$answer" ]] && continue
+    # Record the value tracker_apply writes, not the one typed: msys turns /c/... into
+    # C:/... on the way to python. Differing, tracker.md reads as edited by the user.
+    answer=$(py -c 'import os, sys; sys.stdout.buffer.write(os.fsencode(sys.argv[1]))' "$answer")
     tracker_apply "$token" "$answer"
     printf '%s|%s\n' "$token" "$answer" >> "$WORK/tracker-values.txt"
     ok "$token → $answer"
@@ -2513,7 +2584,7 @@ PY
     heading "3. Is the tracker filled in?"
     # Only a tracker.md this run wrote or found unchanged is the template's: a
     # hand-written or edited one may use a token such as <repo> on purpose.
-    if awk -F'\t' '$2 ~ /^tracker:/ && ($1 == "install" || $1 == "upgrade" || $1 == "current") { f = 1 }
+    if awk -F'\t' '$2 ~ /^tracker:/ && ($1 == "install" || $1 == "upgrade" || $1 == "current" || $1 == "replace-adopted") { f = 1 }
                    END { exit !f }' "$WORK/plan.tsv" 2>/dev/null; then
       local left
       left=$(grep -oE '<(owner|repo|MAP-KEY|LABEL-PREFIX|YOUR-DONE-STATUS|workspace)>' \
@@ -2954,8 +3025,9 @@ list_mode() {
     done <<< "$plan"
     printf '\n'
     note "current   = you have the same version this clone ships"
-    note "outdated  = this clone has a newer version than the one you installed"
-    note "edited    = you changed it yourself; update replaces it and keeps your copy as"
+    note "outdated  = this clone has a newer version than the one you have"
+    note "edited    = you changed it, or adopted a copy that is not a version this clone"
+    note "            knows; update replaces it and keeps your copy as"
     note "            <file>.bak, then .bak.1, .bak.2 … (an edited skill folder goes to"
     note "            ~/.claude/.playbook-backups/; numbered backups are never pruned;"
     note "            a file you are meant to fill in stays); remove leaves it be"

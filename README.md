@@ -220,9 +220,9 @@ PLAYBOOK_TEST_DIR="$S/i1" bash tests/test-installer.sh 13 17 1 2 3 4 5 6 7 9 10 
 PLAYBOOK_TEST_DIR="$S/i2" bash tests/test-installer.sh M1 M2 M8 PD1 M3 M4 M6 M5 P1 MS1
 PLAYBOOK_TEST_DIR="$S/i3" bash tests/test-installer.sh U1 U2 U3 U4 U5 U6 U7 U8 U9 S1 S2 S3 S4 S5 S6 UB1
 PLAYBOOK_TEST_DIR="$S/i4" bash tests/test-installer.sh T1 T2 T3 T4 T5 T6 T7
-PLAYBOOK_TEST_DIR="$S/i5" bash tests/test-installer.sh R1 R2 R3 L1 L2 L3 L4
+PLAYBOOK_TEST_DIR="$S/i5" bash tests/test-installer.sh R1 R2 R3 L1 L2 L3 L4 AD1 AD2 AD3 AD4 AD6
 PLAYBOOK_TEST_DIR="$S/i6" bash tests/test-installer.sh SW1 SW2 ST1 ST2 ST3 ST4 ST5 ST6 LF1 DP1
-PLAYBOOK_TEST_DIR="$S/i7" bash tests/test-installer.sh SW3 SW4 SW5 SW6 SW7 SW8
+PLAYBOOK_TEST_DIR="$S/i7" bash tests/test-installer.sh SW3 SW4 SW5 SW6 SW7 SW8 AD5
 PLAYBOOK_TEST_DIR="$S/i8" bash tests/test-installer.sh HL1 HO1 ML1 MJ1 RT1 RT2 FX1 FX2 FX3
 PLAYBOOK_TEST_DIR="$S/i9" bash tests/test-installer.sh RC1 RC2 RC3 RC4 RC5 RC6 RC7 RC8 RC9
 ```
@@ -430,8 +430,10 @@ Five things worth knowing before you run it:
   later. `/start-ticket`'s first step reads the ticket through that adapter, so without
   one the flagship command stops on its first line.
 - **If you already set this up by hand**, it finds your files and offers to adopt them so
-  `update` can keep them current. Adopted files are never deleted by `remove` — the
-  script did not write them.
+  `update` can keep them current. Adopting changes nothing on disk, and the list it shows
+  marks the files that differ from this version. The next `update` replaces those and keeps
+  your old copy. Adopted files are never deleted by `remove` — the script did not write
+  them.
 
 ### The other three commands
 
@@ -454,8 +456,15 @@ powershell -ExecutionPolicy Bypass -File .\install.ps1 update
 refreshes a file you changed and keeps your copy beside it as `<file>.bak` (`.bak.1`,
 `.bak.2` and so on when an older backup is already there; an edited skill folder goes to
 `.playbook-backups/` instead). The files you are meant to fill in yourself — your
-`CLAUDE.md`, `repo-allowlist`, `tracker.md`, the views and the stubs — are never replaced.
+`CLAUDE.md`, `repo-allowlist`, `tracker.md`, the views and the stubs — are never replaced
+when they hold your content.
 `install` and `remove` report an edited file and move on.
+
+The same goes for a file you adopted. If it differs from this version, `list` shows it as
+`outdated` (an older version) or `edited` (not a version your clone knows), and the next
+`update` replaces it and keeps your old copy as `<file>.bak`, or under
+`~/.claude/.playbook-backups/` for a skill folder. This also covers files you adopted
+before this behaviour existed.
 
 `install` and `remove` are interactive and will refuse to run with no terminal attached.
 `list` changes nothing and is always safe. `update` asks nothing either — but it can still
